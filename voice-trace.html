@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0a0c11">
+<title>声の軌跡</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Shippori+Mincho+B1:wght@600;800&family=Zen+Kaku+Gothic+New:wght@400;500;700&family=JetBrains+Mono:wght@400;700&display=swap">
+<style>
+:root{
+  --void:#0a0c11;
+  --panel:#12161f;
+  --panel-2:#171c27;
+  --line:#242b39;
+  --ink:#ece8e0;
+  --sub:#7f8899;
+  --accent:#e0562e;
+  --accent-dim:#7a2f1a;
+  --ok:#5fd0a8;
+  --font-jp:"Zen Kaku Gothic New","Hiragino Sans","Yu Gothic",sans-serif;
+  --font-display:"Shippori Mincho B1","Hiragino Mincho ProN",serif;
+  --font-mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--void);color:var(--ink);font-family:var(--font-jp);
+  -webkit-font-smoothing:antialiased;}
+button{font-family:inherit;color:inherit;border:none;background:none;cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:4px}
+
+.stage{height:100dvh;min-height:520px;display:grid;grid-template-rows:auto 1fr auto;
+  background:
+    radial-gradient(120% 80% at 50% 0%,#141a26 0%,var(--void) 62%);}
+
+/* ---- header ---- */
+.top{display:flex;align-items:baseline;gap:14px;padding:14px 20px 10px;
+  border-bottom:1px solid var(--line);flex-wrap:wrap}
+.top h1{margin:0;font-family:var(--font-display);font-weight:800;font-size:22px;
+  letter-spacing:.14em;}
+.top h1 span{color:var(--accent)}
+.top .lede{font-size:12px;color:var(--sub);letter-spacing:.04em}
+.top .tune{margin-left:auto;font-family:var(--font-mono);font-size:11px;color:var(--sub);
+  letter-spacing:.08em;white-space:nowrap}
+
+/* ---- main ---- */
+.main{display:grid;grid-template-columns:1fr 232px;min-height:0}
+.scope{position:relative;min-width:0;min-height:0}
+canvas{display:block;width:100%;height:100%}
+.hint{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+  text-align:center;color:var(--sub);font-size:13px;line-height:2;letter-spacing:.05em;
+  pointer-events:none;transition:opacity .45s ease}
+.hint.gone{opacity:0}
+
+/* ---- readout ---- */
+.readout{border-left:1px solid var(--line);background:var(--panel);
+  display:flex;flex-direction:column;justify-content:center;gap:18px;padding:22px 20px}
+.note{font-family:var(--font-mono);font-weight:700;font-size:76px;line-height:.9;
+  letter-spacing:-.03em;font-variant-numeric:tabular-nums;
+  transition:color .25s ease}
+.note.idle{color:#333c4d}
+.note sup{font-size:.42em;font-weight:400;vertical-align:super;margin-left:.06em;color:var(--sub)}
+.solfa{font-family:var(--font-display);font-size:19px;font-weight:600;color:var(--sub);
+  letter-spacing:.2em;margin-top:6px;min-height:26px}
+.meter{display:flex;flex-direction:column;gap:7px}
+.meter .cap{font-size:10px;letter-spacing:.22em;color:var(--sub)}
+.gauge{position:relative;height:34px;border:1px solid var(--line);border-radius:3px;
+  background:var(--panel-2);overflow:hidden}
+.gauge .mid{position:absolute;left:50%;top:0;bottom:0;width:1px;background:var(--line)}
+.gauge .tick{position:absolute;top:50%;width:1px;height:7px;background:#2b3243;transform:translateY(-50%)}
+.gauge .needle{position:absolute;top:4px;bottom:4px;width:3px;border-radius:2px;
+  background:var(--accent);left:50%;transform:translateX(-50%);
+  box-shadow:0 0 14px rgba(224,86,46,.75);transition:left .09s linear,background .2s}
+.gauge .needle.ontune{background:var(--ok);box-shadow:0 0 14px rgba(95,208,168,.75)}
+.stats{display:grid;grid-template-columns:auto 1fr;gap:5px 12px;font-size:11px;color:var(--sub);
+  letter-spacing:.06em;border-top:1px solid var(--line);padding-top:14px}
+.stats b{font-family:var(--font-mono);font-weight:400;color:var(--ink);
+  font-variant-numeric:tabular-nums;text-align:right}
+
+/* ---- footer ---- */
+.bottom{border-top:1px solid var(--line);padding:12px 20px 16px;
+  display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+.controls{display:flex;gap:8px}
+.btn{padding:9px 17px;border:1px solid var(--line);border-radius:2px;font-size:13px;
+  font-weight:500;letter-spacing:.08em;background:var(--panel);transition:.18s}
+.btn:hover{border-color:#3b4457;background:var(--panel-2)}
+.btn.live{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.live:hover{background:#f2653c;border-color:#f2653c}
+.btn[disabled]{opacity:.35;cursor:default}
+.range{flex:1;min-width:240px;display:flex;flex-direction:column;gap:6px}
+.range .cap{display:flex;justify-content:space-between;font-size:10px;letter-spacing:.2em;
+  color:var(--sub)}
+.range .cap b{font-family:var(--font-mono);font-weight:400;letter-spacing:.04em;color:var(--ink)}
+.rbar{position:relative;height:12px;background:var(--panel-2);border:1px solid var(--line);
+  border-radius:2px;overflow:hidden}
+.rbar .oct{position:absolute;top:0;bottom:0;width:1px;background:#232a38}
+.rbar .span{position:absolute;top:0;bottom:0;
+  background:linear-gradient(90deg,#3d7fd0,#5fd0a8,#e0c04a,#e0562e);
+  opacity:0;transition:opacity .3s}
+.rbar .span.on{opacity:.85}
+.msg{font-size:12px;color:var(--accent);letter-spacing:.04em;flex-basis:100%}
+.msg:empty{display:none}
+
+@media (max-width:760px){
+  .main{grid-template-columns:1fr;grid-template-rows:auto 1fr}
+  .readout{order:-1;border-left:none;border-bottom:1px solid var(--line);
+    flex-direction:row;align-items:center;gap:20px;padding:14px 18px}
+  .readout .id{display:flex;align-items:baseline;gap:12px}
+  .note{font-size:50px}
+  .solfa{margin-top:0}
+  .meter{flex:1}
+  .stats{display:none}
+  .top h1{font-size:19px}
+  .top .tune{display:none}
+}
+@media (max-width:480px){
+  .top .lede{display:none}
+}
+@media (prefers-reduced-motion:reduce){
+  .needle{transition:none}
+}
+</style>
+</head>
+<body>
+
+<div class="stage">
+  <header class="top">
+    <h1>声の<span>軌跡</span></h1>
+    <p class="lede">歌った音程が、そのまま光の線になって流れていきます。</p>
+    <div class="tune">A4 = 440 Hz ／ 表示幅 9 秒</div>
+  </header>
+
+  <div class="main">
+    <div class="scope">
+      <canvas id="cv"></canvas>
+      <div class="hint" id="hint">マイクを許可して声を出すか、デモ演奏を再生してください。<br>低い声は下へ、高い声は上へ。色は音名で変わります。</div>
+    </div>
+
+    <section class="readout">
+      <div class="id">
+        <div class="note idle" id="note">—</div>
+        <div class="solfa" id="solfa">&nbsp;</div>
+      </div>
+      <div class="meter">
+        <div class="cap">ずれ（セント）</div>
+        <div class="gauge" id="gauge">
+          <div class="mid"></div>
+          <div class="needle" id="needle"></div>
+        </div>
+      </div>
+      <div class="stats">
+        <span>周波数</span><b id="hz">—</b>
+        <span>ずれ</span><b id="cents">—</b>
+        <span>安定度</span><b id="clar">—</b>
+      </div>
+    </section>
+  </div>
+
+  <footer class="bottom">
+    <div class="controls">
+      <button class="btn" id="micBtn">マイクで歌う</button>
+      <button class="btn" id="demoBtn">デモ演奏</button>
+      <button class="btn" id="stopBtn" disabled>停止</button>
+    </div>
+    <div class="range">
+      <div class="cap"><span>この練習の音域</span><b id="rangeTxt">まだ計測していません</b></div>
+      <div class="rbar" id="rbar"><div class="span" id="rspan"></div></div>
+    </div>
+    <p class="msg" id="msg"></p>
+  </footer>
+</div>
+
+<script>
+(function(){
+"use strict";
+const NAMES=["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"];
+const SOLFA=["ド","ド♯","レ","レ♯","ミ","ファ","ファ♯","ソ","ソ♯","ラ","ラ♯","シ"];
+const WINDOW_MS=9000, LO=36, HI=84;           // C2 - C6 表示範囲の上限下限
+const cv=document.getElementById("cv"), ctx=cv.getContext("2d");
+const $=id=>document.getElementById(id);
+const noteEl=$("note"), solfaEl=$("solfa"), needle=$("needle"),
+      hzEl=$("hz"), centsEl=$("cents"), clarEl=$("clar"),
+      hint=$("hint"), msg=$("msg"), rangeTxt=$("rangeTxt"), rspan=$("rspan");
+
+let W=0,H=0,dpr=1;
+function resize(){
+  const r=cv.getBoundingClientRect();
+  dpr=Math.min(window.devicePixelRatio||1,2);
+  W=Math.max(1,Math.round(r.width)); H=Math.max(1,Math.round(r.height));
+  cv.width=W*dpr; cv.height=H*dpr;
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+}
+window.addEventListener("resize",resize);
+
+/* ---------- 音程検出（正規化自己相関） ---------- */
+function detect(buf,sr){
+  const n=buf.length, H=n>>1;
+  let rms=0; for(let i=0;i<n;i++) rms+=buf[i]*buf[i];
+  rms=Math.sqrt(rms/n);
+  if(rms<0.006) return null;
+  const minLag=Math.max(2,Math.floor(sr/1200)), maxLag=Math.min(H-1,Math.floor(sr/60));
+  let e0=0; for(let i=0;i<H;i++) e0+=buf[i]*buf[i];
+  if(e0<=0) return null;
+  const c=new Float32Array(maxLag+2);
+  for(let lag=minLag;lag<=maxLag;lag++){
+    let s=0; for(let i=0;i<H;i++) s+=buf[i]*buf[i+lag];
+    c[lag]=s/e0;
+  }
+  let peak=0;
+  for(let lag=minLag;lag<=maxLag;lag++) if(c[lag]>peak) peak=c[lag];
+  if(peak<0.5) return null;
+  // 最初に頂点近くまで達する山を採用（オクターブ誤検出よけ）
+  let best=-1;
+  for(let lag=minLag+1;lag<maxLag;lag++){
+    if(c[lag]>=peak*0.9 && c[lag]>=c[lag-1] && c[lag]>=c[lag+1]){ best=lag; break; }
+  }
+  if(best<0) return null;
+  const y1=c[best-1], y2=c[best], y3=c[best+1];
+  const a=(y1+y3-2*y2)/2, b=(y3-y1)/2;
+  const shift=(a<0)? -b/(2*a) : 0;
+  const freq=sr/(best+Math.max(-1,Math.min(1,shift)));
+  if(freq<60||freq>1400) return null;
+  return {freq:freq,clarity:Math.min(1,Math.max(0,c[best])),rms:rms};
+}
+const midiOf=f=>69+12*Math.log2(f/440);
+
+/* ---------- 状態 ---------- */
+let ac=null,analyser=null,buf=null,source=null,stream=null,demo=null,running=false;
+const trail=[];                 // {t, midi, clarity}
+let center=60, lastMidi=null, lo=null, hi=null, raf=0, startedAt=0;
+
+function hue(m){ return ((Math.round(m)%12)+12)%12 * 30; }
+function label(m){ const n=Math.round(m), pc=((n%12)+12)%12;
+  return {name:NAMES[pc], oct:Math.floor(n/12)-1, solfa:SOLFA[pc]}; }
+
+/* ---------- 描画 ---------- */
+function grid(){
+  const top=center+11.5, bot=center-11.5, span=top-bot;
+  const y=m=>H-((m-bot)/span)*H;
+  ctx.lineWidth=1;
+  for(let m=Math.ceil(bot);m<=top;m++){
+    const pc=((m%12)+12)%12, yy=Math.round(y(m))+0.5;
+    ctx.strokeStyle = pc===0 ? "rgba(120,134,160,.30)" : "rgba(120,134,160,.075)";
+    ctx.beginPath(); ctx.moveTo(0,yy); ctx.lineTo(W,yy); ctx.stroke();
+    if(pc===0){
+      ctx.fillStyle="rgba(127,136,153,.75)";
+      ctx.font="11px "+getComputedStyle(document.body).getPropertyValue("--font-mono");
+      ctx.fillText("C"+(Math.floor(m/12)-1),10,yy-6);
+    }
+  }
+  return {y:y};
+}
+function draw(){
+  raf=requestAnimationFrame(draw);
+  if(cv.clientWidth!==W||cv.clientHeight!==H) resize();
+  const now=performance.now();
+  while(trail.length && now-trail[0].t>WINDOW_MS) trail.shift();
+
+  ctx.clearRect(0,0,W,H);
+  const g=grid();
+  const x=t=>W-((now-t)/WINDOW_MS)*W;
+
+  // 軌跡
+  ctx.lineCap="round"; ctx.lineJoin="round";
+  for(let i=1;i<trail.length;i++){
+    const p=trail[i-1], q=trail[i];
+    if(q.t-p.t>140||Math.abs(q.midi-p.midi)>5) continue;   // 無音・跳ねはひと区切り
+    const age=1-(now-q.t)/WINDOW_MS;
+    ctx.strokeStyle="hsla("+hue(q.midi)+",72%,62%,"+(0.25+0.6*age*q.clarity).toFixed(3)+")";
+    ctx.lineWidth=1.5+3.2*q.clarity;
+    ctx.shadowColor="hsla("+hue(q.midi)+",85%,58%,.55)";
+    ctx.shadowBlur=10*age;
+    ctx.beginPath(); ctx.moveTo(x(p.t),g.y(p.midi)); ctx.lineTo(x(q.t),g.y(q.midi)); ctx.stroke();
+  }
+  ctx.shadowBlur=0;
+
+  // 現在位置
+  const head=trail[trail.length-1];
+  if(head && now-head.t<160){
+    const hx=x(head.t), hy=g.y(head.midi);
+    ctx.strokeStyle="rgba(224,86,46,.28)";
+    ctx.beginPath(); ctx.moveTo(hx,0); ctx.lineTo(hx,H); ctx.stroke();
+    ctx.fillStyle="hsl("+hue(head.midi)+",80%,66%)";
+    ctx.shadowColor="hsl("+hue(head.midi)+",90%,60%)"; ctx.shadowBlur=18;
+    ctx.beginPath(); ctx.arc(hx,hy,4.5,0,7); ctx.fill();
+    ctx.shadowBlur=0;
+  }
+}
+
+/* ---------- 解析ループ ---------- */
+function tick(){
+  if(!running) return;
+  analyser.getFloatTimeDomainData(buf);
+  const r=detect(buf,ac.sampleRate);
+  if(r){
+    let m=midiOf(r.freq);
+    if(lastMidi!==null && Math.abs(m-lastMidi)<0.6) m=lastMidi*0.55+m*0.45;
+    lastMidi=m;
+    trail.push({t:performance.now(),midi:m,clarity:r.clarity});
+    center+=(m-center)*0.06;
+    center=Math.max(LO+12,Math.min(HI-12,center));
+    updateReadout(m,r);
+    if(r.clarity>0.8 && performance.now()-startedAt>600) track(m);
+  }else{
+    lastMidi=null;
+    if(!noteEl.classList.contains("idle")){
+      noteEl.classList.add("idle"); noteEl.textContent="—"; solfaEl.innerHTML="&nbsp;";
+      hzEl.textContent="—"; centsEl.textContent="—"; clarEl.textContent="—";
+      needle.style.left="50%"; needle.classList.remove("ontune");
+    }
+  }
+  setTimeout(tick,33);
+}
+function updateReadout(m,r){
+  const n=Math.round(m), c=Math.round((m-n)*100), L=label(m);
+  noteEl.classList.remove("idle");
+  noteEl.innerHTML=L.name+"<sup>"+L.oct+"</sup>";
+  noteEl.style.color="hsl("+hue(m)+",70%,68%)";
+  solfaEl.textContent=L.solfa;
+  hzEl.textContent=(440*Math.pow(2,(m-69)/12)).toFixed(1)+" Hz";
+  centsEl.textContent=(c>0?"+":"")+c;
+  clarEl.textContent=Math.round(r.clarity*100)+"%";
+  needle.style.left=(50+Math.max(-50,Math.min(50,c))).toFixed(1)+"%";
+  needle.classList.toggle("ontune",Math.abs(c)<=8);
+}
+function track(m){
+  if(lo===null||m<lo) lo=m;
+  if(hi===null||m>hi) hi=m;
+  const a=label(lo), b=label(hi);
+  rangeTxt.textContent=a.name+a.oct+" — "+b.name+b.oct+"（"+Math.round(hi-lo)+" 半音）";
+  const p=v=>Math.max(0,Math.min(100,(v-LO)/(HI-LO)*100));
+  rspan.classList.add("on");
+  rspan.style.left=p(lo)+"%"; rspan.style.width=Math.max(1.5,p(hi)-p(lo))+"%";
+}
+
+/* ---------- 起動 ---------- */
+function audio(){
+  if(!ac) ac=new (window.AudioContext||window.webkitAudioContext)();
+  if(ac.state==="suspended") ac.resume();
+  if(!analyser){
+    analyser=ac.createAnalyser();
+    analyser.fftSize=2048;
+    buf=new Float32Array(analyser.fftSize);
+  }
+  return ac;
+}
+function begin(){
+  running=true; startedAt=performance.now(); hint.classList.add("gone");
+  $("stopBtn").disabled=false;
+  cancelAnimationFrame(raf); resize(); draw(); tick();
+}
+async function mic(){
+  msg.textContent="";
+  try{
+    audio();
+    stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
+    stopDemo();
+    source=ac.createMediaStreamSource(stream);
+    source.connect(analyser);
+    $("micBtn").classList.add("live"); $("demoBtn").classList.remove("live");
+    begin();
+  }catch(e){
+    msg.textContent="マイクを使えませんでした（"+(e&&e.name||"error")+"）。デモ演奏なら音声入力なしで動きます。";
+  }
+}
+const MELODY=[60,62,64,67,69,67,64,62,60,null,64,67,72,71,69,67,69,71,72,null,72,74,76,74,72,69,67,64,60,null];
+function startDemo(){
+  msg.textContent=""; audio(); stopMic();
+  const osc=ac.createOscillator(), gain=ac.createGain(),
+        lp=ac.createBiquadFilter(), lfo=ac.createOscillator(), lfoG=ac.createGain();
+  osc.type="sawtooth"; osc.frequency.value=440*Math.pow(2,(MELODY[0]-69)/12); lp.type="lowpass"; lp.frequency.value=1500;
+  lfo.frequency.value=5.4; lfoG.gain.value=22;      // ビブラート（セント）
+  lfo.connect(lfoG).connect(osc.detune);
+  gain.gain.value=0;
+  osc.connect(lp).connect(gain).connect(analyser);
+  gain.connect(ac.destination);
+  osc.start(); lfo.start();
+  let i=0;
+  const step=()=>{
+    const n=MELODY[i%MELODY.length]; i++;
+    const t=ac.currentTime;
+    if(n===null){ gain.gain.setTargetAtTime(0,t,0.05); }
+    else{
+      osc.frequency.setTargetAtTime(440*Math.pow(2,(n-69)/12),t,0.045);
+      gain.gain.setTargetAtTime(0.09,t,0.03);
+      gain.gain.setTargetAtTime(0.055,t+0.35,0.15);
+    }
+    demo.timer=setTimeout(step,520);
+  };
+  demo={osc:osc,lfo:lfo,gain:gain,timer:0};
+  step();
+  $("demoBtn").classList.add("live"); $("micBtn").classList.remove("live");
+  begin();
+}
+function stopDemo(){
+  if(!demo) return;
+  clearTimeout(demo.timer);
+  try{ demo.gain.gain.setTargetAtTime(0,ac.currentTime,0.03);
+       demo.osc.stop(ac.currentTime+0.2); demo.lfo.stop(ac.currentTime+0.2); }catch(e){}
+  demo=null; $("demoBtn").classList.remove("live");
+}
+function stopMic(){
+  if(stream){ stream.getTracks().forEach(t=>t.stop()); stream=null; }
+  if(source){ try{source.disconnect();}catch(e){} source=null; }
+  $("micBtn").classList.remove("live");
+}
+function stopAll(){
+  running=false; stopDemo(); stopMic();
+  cancelAnimationFrame(raf);
+  $("stopBtn").disabled=true;
+  hint.classList.remove("gone");
+  ctx.clearRect(0,0,W,H);
+  trail.length=0; lastMidi=null; lo=hi=null;
+  rspan.classList.remove("on"); rangeTxt.textContent="まだ計測していません";
+  noteEl.classList.add("idle"); noteEl.textContent="—"; solfaEl.innerHTML="&nbsp;";
+  hzEl.textContent="—"; centsEl.textContent="—"; clarEl.textContent="—";
+  needle.style.left="50%"; needle.classList.remove("ontune");
+}
+$("micBtn").addEventListener("click",mic);
+$("demoBtn").addEventListener("click",()=>{ if(demo) stopDemo(); else startDemo(); });
+$("stopBtn").addEventListener("click",stopAll);
+
+// 音域バーの目盛り（オクターブ）
+(function(){
+  const bar=document.getElementById("rbar");
+  for(let m=LO;m<=HI;m+=12){
+    const d=document.createElement("div"); d.className="oct";
+    d.style.left=((m-LO)/(HI-LO)*100)+"%"; bar.appendChild(d);
+  }
+  const g=document.getElementById("gauge");
+  [-25,25].forEach(c=>{ const t=document.createElement("div"); t.className="tick";
+    t.style.left=(50+c)+"%"; g.appendChild(t); });
+})();
+resize();
+})();
+</script>
+</body>
+</html>
