@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><title>HexGrid preview</title>
+<style>
+@font-face{font-family:HexGrid;src:url(HexGrid-Regular.otf)}
+body{font-family:system-ui,sans-serif;margin:32px;color:#222}
+input{font-size:18px;padding:6px 10px;width:min(600px,90vw)}
+.out{font-family:HexGrid;font-size:72px;line-height:1.3;margin:24px 0;word-break:break-all}
+img{max-width:100%;border:1px solid #eee}
+</style></head><body>
+<input id="t" value="HELLO WORLD 2026" oninput="o.textContent=this.value">
+<div class="out" id="o">HELLO WORLD 2026</div>
+<div class="out" style="font-size:40px">ABCDEFGHIJKLMNOPQRSTUVWXYZ<br>1234567890</div>
+<img src="specimen.svg">
+</body></html>
