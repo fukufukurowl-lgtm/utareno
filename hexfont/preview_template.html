@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HexGrid — 文字をSVGに</title>
+<style>
+  :root { --ink:#16181d; --muted:#6b7280; --line:#e5e7eb; --bg:#f7f7f5; --accent:#2f6fde; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:15px/1.5 system-ui, -apple-system, "Hiragino Sans", sans-serif; color:var(--ink); background:var(--bg); }
+  main { max-width:1100px; margin:0 auto; padding:28px 20px 60px; }
+  h1 { font-size:20px; margin:0 0 4px; }
+  p.sub { margin:0 0 20px; color:var(--muted); }
+  .panel { background:#fff; border:1px solid var(--line); border-radius:12px; padding:18px; margin-bottom:16px; }
+  textarea { width:100%; font:18px/1.4 ui-monospace, Menlo, monospace; padding:10px 12px; border:1px solid var(--line); border-radius:8px; resize:vertical; min-height:64px; }
+  .controls { display:grid; grid-template-columns:repeat(auto-fill, minmax(190px, 1fr)); gap:12px 20px; margin-top:14px; }
+  label { display:flex; flex-direction:column; gap:4px; font-size:13px; color:var(--muted); }
+  label span b { color:var(--ink); font-weight:600; font-variant-numeric:tabular-nums; }
+  input[type=range] { width:100%; accent-color:var(--accent); }
+  .row { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+  .row label { flex-direction:row; align-items:center; gap:6px; }
+  input[type=color] { width:34px; height:26px; border:1px solid var(--line); border-radius:6px; padding:0; background:none; }
+  button { font:inherit; border:1px solid var(--line); background:#fff; border-radius:8px; padding:7px 14px; cursor:pointer; }
+  button.primary { background:var(--accent); border-color:var(--accent); color:#fff; }
+  button:hover { filter:brightness(.96); }
+  #stage { overflow:auto; border-radius:8px; padding:16px; min-height:120px; display:flex; align-items:center; }
+  #stage svg { display:block; max-width:100%; height:auto; }
+  .glyphs { display:grid; grid-template-columns:repeat(auto-fill, minmax(64px, 1fr)); gap:8px; }
+  .glyphs button { padding:8px 4px 4px; display:flex; flex-direction:column; align-items:center; gap:2px; font-size:11px; color:var(--muted); }
+  .glyphs svg { width:44px; height:50px; }
+  .note { font-size:13px; color:var(--muted); margin:10px 0 0; }
+  #toast { position:fixed; left:50%; bottom:24px; transform:translateX(-50%); background:var(--ink); color:#fff; padding:8px 16px; border-radius:8px; font-size:14px; opacity:0; transition:opacity .2s; pointer-events:none; }
+  #toast.show { opacity:1; }
+</style>
+</head>
+<body>
+<main>
+  <h1>HexGrid</h1>
+  <p class="sub">六角形の頂点6つと中心をつなぐ線だけで描く文字。打った文字をそのままSVGで書き出せます。</p>
+
+  <div class="panel">
+    <textarea id="text" spellcheck="false">HEXGRID
+HELLO, WORLD! 2026</textarea>
+    <div class="controls">
+      <label><span>文字の高さ <b id="v-size"></b></span><input id="size" type="range" min="24" max="240" value="96"></label>
+      <label><span>線の太さ <b id="v-weight"></b></span><input id="weight" type="range" min="4" max="40" value="16"></label>
+      <label><span>文字間 <b id="v-track"></b></span><input id="track" type="range" min="0" max="80" value="20"></label>
+      <label><span>行間 <b id="v-lead"></b></span><input id="lead" type="range" min="10" max="150" value="60"></label>
+    </div>
+    <div class="row" style="margin-top:14px">
+      <label>文字色 <input id="ink" type="color" value="#16181d"></label>
+      <label>背景 <input id="paper" type="color" value="#ffffff"></label>
+      <label><input id="transparent" type="checkbox" checked> 背景なしで書き出す</label>
+      <label><input id="grid" type="checkbox"> ガイドの六角形を表示</label>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div id="stage"></div>
+    <div class="row" style="margin-top:12px">
+      <button class="primary" id="dl-svg">SVGをダウンロード</button>
+      <button id="dl-png">PNGをダウンロード</button>
+      <button id="copy">SVGコードをコピー</button>
+    </div>
+    <p class="note">小文字は大文字の形で出ます。使える文字: A–Z, 0–9, スペース, 改行, <code>. , : ; ! ? ' " - + / ( )</code></p>
+  </div>
+
+  <div class="panel">
+    <div class="glyphs" id="glyphs"></div>
+  </div>
+</main>
+<div id="toast"></div>
+
+<script>
+const GL = /*GLYPHS*/[];
+const G = Object.fromEntries(GL);
+const S3 = Math.sqrt(3) / 2;
+const $ = id => document.getElementById(id);
+const ctl = ["size", "weight", "track", "lead"];
+const SPACE = 1.05;          // advance of a space, in hexagon radii
+const DESC = 0.3;            // room below the last baseline for , and ;
+
+function opts() {
+  return {
+    r: +$("size").value / 2,                  // hexagon radius in px (cap height = 2r)
+    sw: +$("weight").value / 100,             // stroke width / radius
+    sb: +$("track").value / 100,              // side bearing / radius
+    lead: +$("lead").value / 100,             // extra line gap / radius
+    ink: $("ink").value, paper: $("paper").value,
+    grid: $("grid").checked,
+  };
+}
+
+function layout(text, o) {
+  const lines = text.toUpperCase().replace(/[’‘]/g, "'").replace(/[“”]/g, '"').split("\n");
+  const items = [], guides = [];
+  let maxW = 0;
+  lines.forEach((line, li) => {
+    let x = 0;
+    const cy = li * (2 + o.lead) + 1;            // centre line of this row, in radii
+    for (const ch of line) {
+      const g = G[ch];
+      if (!g) { x += SPACE; continue; }
+      const ox = x - g.x[0] + o.sb + o.sw / 2;   // where the glyph's x=0 lands
+      items.push({ g, ox, cy });
+      if (o.grid) guides.push([ox, cy]);
+      x += g.x[1] - g.x[0] + o.sw + 2 * o.sb;
+    }
+    maxW = Math.max(maxW, x);
+  });
+  const h = lines.length * 2 + (lines.length - 1) * o.lead + DESC;
+  return { items, guides, w: Math.max(maxW, 0.01), h };
+}
+
+const f = v => +v.toFixed(2);
+function buildSVG(o, forExport) {
+  const L = layout($("text").value, o);
+  const r = o.r, pad = o.sw * r;
+  const W = L.w * r + 2 * pad, H = L.h * r + 2 * pad;
+  const tx = (x) => f(pad + x * r), ty = (y) => f(pad + y * r);
+  let d = "";
+  for (const it of L.items)
+    for (const line of it.g.lines)
+      d += "M" + line.map(([x, y]) => `${tx(it.ox + x)} ${ty(it.cy + y)}`).join(" L") + " ";
+  let grid = "";
+  if (o.grid && !forExport) {
+    const ring = [[0,-1],[S3,-.5],[S3,.5],[0,1],[-S3,.5],[-S3,-.5]];
+    let gd = "";
+    for (const [gx, gy] of L.guides) {
+      gd += "M" + ring.map(([x, y]) => `${tx(gx + x)} ${ty(gy + y)}`).join(" L") + " Z ";
+      for (const [x, y] of ring) gd += `M${tx(gx)} ${ty(gy)} L${tx(gx + x)} ${ty(gy + y)} `;
+    }
+    grid = `<path d="${gd}" fill="none" stroke="${o.ink}" stroke-opacity=".12" stroke-width="1"/>`;
+  }
+  const bg = forExport && $("transparent").checked ? "" : `<rect width="100%" height="100%" fill="${o.paper}"/>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${f(W)} ${f(H)}" width="${f(W)}" height="${f(H)}">` +
+    bg + grid +
+    `<path d="${d.trim()}" fill="none" stroke="${o.ink}" stroke-width="${f(o.sw * r)}" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+}
+
+function render() {
+  const o = opts();
+  $("v-size").textContent = $("size").value + "px";
+  $("v-weight").textContent = $("weight").value;
+  $("v-track").textContent = $("track").value;
+  $("v-lead").textContent = $("lead").value;
+  $("stage").style.background = o.paper;
+  $("stage").innerHTML = buildSVG(o, false);
+}
+
+function download(blob, name) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+function fileBase() {
+  return ($("text").value.trim().split("\n")[0] || "hexgrid").replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "").toLowerCase() || "hexgrid";
+}
+function toast(msg) { const t = $("toast"); t.textContent = msg; t.classList.add("show"); setTimeout(() => t.classList.remove("show"), 1400); }
+
+$("dl-svg").onclick = () => download(new Blob([buildSVG(opts(), true)], { type: "image/svg+xml" }), fileBase() + ".svg");
+$("copy").onclick = async () => {
+  try { await navigator.clipboard.writeText(buildSVG(opts(), true)); toast("コピーしました"); }
+  catch { toast("コピーできませんでした"); }
+};
+$("dl-png").onclick = () => {
+  const svg = buildSVG(opts(), true);
+  const img = new Image();
+  img.onload = () => {
+    const c = document.createElement("canvas"), k = 2;
+    c.width = img.width * k; c.height = img.height * k;
+    const cx = c.getContext("2d"); cx.scale(k, k); cx.drawImage(img, 0, 0);
+    c.toBlob(b => download(b, fileBase() + ".png"));
+  };
+  img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+};
+
+// glyph palette: click to insert
+const pal = $("glyphs");
+for (const [ch, g] of GL) {
+  const b = document.createElement("button");
+  const d = g.lines.map(l => "M" + l.map(([x, y]) => `${f(x * 40 + 50)} ${f(y * 40 + 52)}`).join(" L")).join(" ");
+  b.innerHTML = `<svg viewBox="0 0 100 112"><path d="${d}" fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" style="color:var(--ink)"/></svg>${ch === " " ? "space" : ch}`;
+  b.onclick = () => {
+    const t = $("text"), s = t.selectionStart, e = t.selectionEnd;
+    t.value = t.value.slice(0, s) + ch + t.value.slice(e);
+    t.selectionStart = t.selectionEnd = s + 1; t.focus(); render();
+  };
+  pal.appendChild(b);
+}
+
+for (const id of [...ctl, "ink", "paper", "grid", "transparent", "text"]) $(id).addEventListener("input", render);
+render();
+</script>
+</body>
+</html>
