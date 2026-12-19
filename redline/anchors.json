@@ -1,0 +1,13 @@
+{
+ "_note": "Seconds in the ORIGINAL mp3. Only Act1 bar 1 is anchored; later bars follow the tracked battery beats counted against the score (validated: landmarks line up). Provisional until the user's taps arrive.",
+ "source": "estimate",
+ "anchors": [
+  [
+   1,
+   1,
+   36.87
+  ]
+ ],
+ "video_start": 34.0,
+ "video_end": 470.0
+}

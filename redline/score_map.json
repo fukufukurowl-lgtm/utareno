@@ -1,0 +1,23 @@
+{
+  "_note": "Measure map built from the BD/SD/TD parts (snare parts carry printed bar numbers). beats = quarter notes per bar; tempo = quarter-note BPM (half=81 -> 162). rest_all = every battery part rests.",
+  "acts": [
+    {"act": 1, "title": "Nobody Expected / Strings Quartet #4", "bars": 112,
+     "meter": [[1,59,"4/4"],[60,60,"2/4"],[61,61,"4/4"],[62,62,"3/4"],[63,75,"4/4"],[76,78,"3/4"],[79,79,"5/4"],[80,83,"3/4"],[84,89,"4/4"],[90,91,"6/4"],[92,97,"4/4"],[98,105,"3/4"],[106,112,"4/4"]],
+     "tempo": [[1,172],[27,176]],
+     "letters": {"A":5,"B":13,"C":31,"D":35,"E":44,"F":48,"G":60,"H":65,"I":86,"J":92,"K":106},
+     "rest_all": [[1,4],[111,112]],
+     "notes": {"76":"Bending Effect"}},
+    {"act": 2, "title": "COCOON", "bars": 64,
+     "meter": [[1,10,"4/4"],[11,58,"2/2"],[59,64,"4/4"]],
+     "tempo": [[1,176],[9,166],[10,164],[11,162],[58,170],[59,170]],
+     "letters": {"A":11,"B":17,"C":25,"D":35,"E":44,"F":51,"G":59},
+     "rest_all": [[11,32],[52,57]],
+     "notes": {"64":"Continues to Drum Solo"}},
+    {"act": 3, "title": "Piano Concert No1-3 / AIZO", "bars": 144,
+     "meter": [[1,115,"4/4"],[116,127,"3/4"],[128,144,"4/4"]],
+     "tempo": [[1,172],[46,182]],
+     "letters": {"D-1":1,"D-2":5,"D-3":19,"D-4":27,"D-5":36,"AIZO":48,"A":56,"B":64,"C":72,"D":80,"E":88,"F":96,"G":104,"H":112,"I":116,"J":120,"K":128},
+     "rest_all": [[144,144]],
+     "notes": {"46":"fff", "48":"Act3 AIZO"}}
+  ]
+}
