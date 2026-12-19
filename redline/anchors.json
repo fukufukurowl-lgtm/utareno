@@ -213,92 +213,92 @@
   [
    1,
    36,
-   90.764,
-   "tap v4"
+   90.795,
+   "tap v4 (+31ms latency)"
   ],
   [
    1,
    37,
-   92.134,
-   "tap v4"
+   92.165,
+   "tap v4 (+31ms latency)"
   ],
   [
    1,
    38,
-   93.533,
-   "tap v4"
+   93.564,
+   "tap v4 (+31ms latency)"
   ],
   [
    1,
    39,
-   94.92,
-   "tap v4"
+   94.951,
+   "tap v4 (+31ms latency)"
   ],
   [
    1,
    40,
-   96.25,
-   "tap v4"
+   96.281,
+   "tap v4 (+31ms latency)"
   ],
   [
    1,
    41,
-   97.631,
-   "tap v4"
+   97.662,
+   "tap v4 (+31ms latency)"
   ],
   [
    1,
    42,
-   99.019,
-   "tap v4"
+   99.05,
+   "tap v4 (+31ms latency)"
   ],
   [
    1,
    43,
-   100.435,
-   "tap v4"
+   100.466,
+   "tap v4 (+31ms latency)"
   ],
   [
    1,
    44,
-   101.764,
-   "tap v4"
+   101.795,
+   "tap v4 (+31ms latency)"
   ],
   [
    1,
    45,
-   103.169,
-   "tap v4"
+   103.2,
+   "tap v4 (+31ms latency)"
   ],
   [
    1,
    46,
-   104.504,
-   "tap v4"
+   104.535,
+   "tap v4 (+31ms latency)"
   ],
   [
    1,
    47,
-   105.868,
-   "tap v4"
+   105.899,
+   "tap v4 (+31ms latency)"
   ],
   [
    1,
    48,
-   107.215,
-   "tap v4"
+   107.246,
+   "tap v4 (+31ms latency)"
   ],
   [
    1,
    49,
-   108.591,
-   "tap v4"
+   108.622,
+   "tap v4 (+31ms latency)"
   ],
   [
    1,
    50,
-   110.036,
-   "tap v4"
+   110.067,
+   "tap v4 (+31ms latency)"
   ],
   [
    1,
@@ -315,8 +315,8 @@
   [
    1,
    53,
-   114.135,
-   "tap v4"
+   114.166,
+   "tap v4 (+31ms latency)"
   ],
   [
    1,
@@ -333,20 +333,20 @@
   [
    1,
    56,
-   118.221,
-   "tap v4"
+   118.346,
+   "tap v4 (+31ms latency)"
   ],
   [
    1,
    57,
-   119.504,
-   "tap v4"
+   119.535,
+   "tap v4 (+31ms latency)"
   ],
   [
    1,
    58,
-   120.869,
-   "tap v4"
+   120.9,
+   "tap v4 (+31ms latency)"
   ],
   [
    1,
@@ -813,26 +813,26 @@
   [
    2,
    28,
-   226.636,
-   "tap v4"
+   226.667,
+   "tap v4 (+31ms latency)"
   ],
   [
    2,
    29,
-   228.134,
-   "tap v4"
+   228.165,
+   "tap v4 (+31ms latency)"
   ],
   [
    2,
    30,
-   229.603,
-   "tap v4"
+   229.634,
+   "tap v4 (+31ms latency)"
   ],
   [
    2,
    31,
-   231.083,
-   "tap v4"
+   231.114,
+   "tap v4 (+31ms latency)"
   ],
   [
    2,
@@ -1305,8 +1305,8 @@
   [
    3,
    48,
-   344.71,
-   "tap v4"
+   344.741,
+   "tap v4 (+31ms latency)"
   ],
   [
    3,
@@ -1611,8 +1611,8 @@
   [
    3,
    99,
-   412.204,
-   "tap v4"
+   412.235,
+   "tap v4 (+31ms latency)"
   ],
   [
    3,
@@ -1869,5 +1869,6 @@
  ],
  "video_start": 39.8,
  "video_end": 470.0,
- "source": "user taps (Act1 whole)"
+ "source": "user taps (Act1 whole)",
+ "latency_ms": -31
 }
