@@ -24,7 +24,7 @@ html = r"""<!DOCTYPE html>
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-<title>REDLINE 頭タップ</title>
+<title>REDLINE 拍タップ</title>
 <style>
 :root{--bg:#121216;--card:#1c1c22;--ink:#eee;--sub:#8b8b96;--red:#e8334a;--line:#2c2c35;}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;}
@@ -52,40 +52,21 @@ textarea{width:100%;height:110px;margin-top:8px;background:var(--card);color:var
 </style>
 </head>
 <body>
-<h1>REDLINE 頭タップ</h1>
-<div class="sub" id="intro">音源は入っています。イヤホン推奨。記録はこのページに残るので、途中でやめても大丈夫です。</div>
+<h1>REDLINE 拍タップ</h1>
+<div class="sub" id="intro">再生して、<b>拍に合わせて1拍ずつ</b>大きいボタンを叩いてください。最初の拍は叩けなくて大丈夫です（あとの拍から逆算します）。途中で止めても、記録はこのページに残ります。</div>
 <div class="row hide" id="pick"><label style="background:#2a1118;border:2px solid var(--red);border-radius:12px;padding:12px 16px;font-size:16px;font-weight:700">🎵 本番の音源を選ぶ<input type="file" id="file" accept="audio/*,video/*" style="display:none"></label><span id="fname" class="sub"></span></div>
 <div class="sub" id="st" style="color:#e0b050">音源を準備中…</div>
-<div class="tabs"><button id="t1" class="on">① 曲の始まり</button><button id="t2">② 小節の頭</button></div>
-
-<div id="p1">
-  <div class="sub">「0:30から再生」→ 曲が始まった瞬間に大きいボタン。何回かくり返すと平均を取ります（3〜5回）。</div>
-  <div class="row"><button id="h_play">▶︎ 0:30から再生</button><span id="time1" class="sub"></span></div>
-  <button class="big" id="h_tap">曲の始まり！<small>押すと止まって記録されます</small></button>
-  <div class="list" id="h_list"></div>
+<div class="row">
+  <button id="play">▶︎ 再生</button><button id="back">-5秒</button><button id="top">0:30へ</button>
+  <span id="time">0:00.00</span>
 </div>
-
-<div id="p2" class="hide">
-  <div class="sub">表示されている小節の <b>1拍目</b> で叩いてください。ずれたら「↶戻す」。始める場所は下で選べます。遅く再生しても大丈夫です。</div>
-  <div class="row">
-    <select id="b_act"><option value="1">ACT1</option><option value="2">ACT2</option><option value="3">ACT3</option></select>
-    <select id="b_bar"></select>
-    <button id="b_go">ここから</button>
-  </div>
-  <div class="row">
-    <button id="b_play">▶︎ 再生</button><button id="b_back">-5秒</button>
-    速度 <select id="rate"><option>1</option><option>0.9</option><option>0.75</option><option>0.5</option></select>
-    <span id="time">0:00.0</span>
-  </div>
-  <div class="row"><input type="range" id="seek" min="0" max="1000" value="0"></div>
-  <div id="next"></div>
-  <button class="big" id="b_tap">小節の頭</button>
-  <div class="row"><button id="b_undo">↶ 戻す</button><button id="b_skip">1小節とばす →</button><span class="sub" id="b_count"></span></div>
-</div>
-
+<div class="row"><input type="range" id="seek" min="0" max="1000" value="0"></div>
+<div class="row">速度 <select id="rate"><option>1</option><option>0.9</option><option>0.75</option><option>0.5</option></select>
+  <span class="sub" id="bpm" style="margin-left:auto;font-size:15px"></span></div>
+<button class="big" id="tap">拍<small id="cnt">0 拍</small></button>
+<div class="row"><button id="undo">↶ 1つ消す</button><button id="cut">いまより後を消す</button></div>
 <div class="row"><button id="copy">📋 結果をコピー</button><button id="clear">全部消す</button></div>
 <textarea id="out" readonly placeholder="結果（コピーしてチャットに貼ってください）"></textarea>
-
 <script type="text/plain" id="b64">__B64__</script>
 <script>
 "use strict";
@@ -120,51 +101,34 @@ const au=(()=>{
  if(b){const bin=atob(b),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);au.load(u.buffer);}
  else{$("pick").classList.remove("hide");$("intro").textContent="最初に本番の音源（mp3）を選んでください。記録はこのページに残ります。";st("音源を選んでください");
   $("file").onchange=async e=>{const f=e.target.files[0];if(f){$("fname").textContent=f.name;au.load(await f.arrayBuffer());}};}}
-const S=JSON.parse(localStorage.getItem("redlineHead")||'{"heads":[],"bars":[],"pos":0}');
-const save=()=>{localStorage.setItem("redlineHead",JSON.stringify(S));render();};
+const S=JSON.parse(localStorage.getItem("redlineBeats")||'{"t":[]}');
+const save=()=>{localStorage.setItem("redlineBeats",JSON.stringify(S));render();};
 const fmt=s=>{s=Math.max(0,s||0);return Math.floor(s/60)+":"+(s%60).toFixed(2).padStart(5,"0");};
-const lab=i=>{const b=BARS[i];return b?`ACT${b[0]}${b[2]?" "+b[2]:""} ${b[1]}小節目`:"おわり";};
 function render(){
-  const h=S.heads;
-  let txt=h.map((t,i)=>`${i+1}回目 ${fmt(t)}`).join("<br>");
-  if(h.length>1){const m=h.reduce((a,b)=>a+b)/h.length,sd=Math.sqrt(h.reduce((a,b)=>a+(b-m)**2,0)/h.length);
-    txt+=`<br><b>平均 ${fmt(m)}</b>（ばらつき ±${(sd*1000).toFixed(0)}ms）`;}
-  $("h_list").innerHTML=txt||"まだありません";
-  const b=BARS[S.pos];
-  $("next").innerHTML=b?`次: ${lab(S.pos)} <span>${b[3]}</span>`:"最後まで叩きました";
-  $("b_count").textContent=`${S.bars.length} 小節 記録`;
-  $("out").value="REDLINE_HEAD v2\n"+h.map(t=>`${t.toFixed(3)} HEAD`).join("\n")+(h.length?"\n":"")+
-    S.bars.slice().sort((a,b)=>a[0]-b[0]).map(x=>`${x[0].toFixed(3)} BAR ${x[1]} ${x[2]}`).join("\n");
+  S.t.sort((a,b)=>a-b);
+  $("cnt").textContent=S.t.length+" 拍";
+  const r=S.t.filter(t=>t<=au.currentTime+0.05).slice(-6);
+  if(r.length>=3){const d=(r[r.length-1]-r[0])/(r.length-1);$("bpm").textContent="いまのタップ ♩≈"+(60/d).toFixed(1);}else $("bpm").textContent="";
+  $("out").value="REDLINE_BEATS v3\n"+S.t.map(t=>t.toFixed(3)).join("\n");
 }
-// tabs
-$("t1").onclick=()=>{$("t1").classList.add("on");$("t2").classList.remove("on");$("p1").classList.remove("hide");$("p2").classList.add("hide");au.pause();};
-$("t2").onclick=()=>{$("t2").classList.add("on");$("t1").classList.remove("on");$("p2").classList.remove("hide");$("p1").classList.add("hide");au.pause();};
-const flash=el=>{el.classList.add("flash");setTimeout(()=>el.classList.remove("flash"),90);};
-const down=(el,f)=>el.addEventListener("pointerdown",e=>{e.preventDefault();f();});
-// ① song start
-$("h_play").onclick=()=>{if(!au.src)return alert("先に音源を選んでね");au.playbackRate=1;au.currentTime=30;au.play();};
-down($("h_tap"),()=>{if(au.paused)return;S.heads.push(+au.currentTime.toFixed(3));au.pause();flash($("h_tap"));save();});
-// ② bar heads
-for(let a=1;a<=3;a++){}
-function fillBars(){const a=+$("b_act").value;$("b_bar").innerHTML=BARS.map((b,i)=>b[0]===a?`<option value="${i}">${b[2]?b[2]+" ":""}${b[1]}小節</option>`:"").join("");}
-$("b_act").onchange=fillBars;fillBars();
-$("b_go").onclick=()=>{S.pos=+$("b_bar").value;au.currentTime=Math.max(0,BARS[S.pos][4]-4);save();};
-$("b_play").onclick=()=>{if(au.paused){au.play();}else au.pause();};
-$("b_back").onclick=()=>{au.currentTime=Math.max(0,au.currentTime-5);};
+const flash=el=>{el.classList.add("flash");setTimeout(()=>el.classList.remove("flash"),80);};
+$("tap").addEventListener("pointerdown",e=>{e.preventDefault();if(au.paused)return;S.t.push(+au.currentTime.toFixed(3));flash($("tap"));save();});
+document.addEventListener("keydown",e=>{if(e.code==="Space"){e.preventDefault();$("tap").dispatchEvent(new PointerEvent("pointerdown"));}});
+$("play").onclick=()=>{if(au.paused)au.play();else au.pause();};
+$("back").onclick=()=>{au.currentTime=Math.max(0,au.currentTime-5);};
+$("top").onclick=()=>{au.currentTime=30;};
 $("rate").onchange=e=>{au.playbackRate=+e.target.value;};
 $("seek").oninput=e=>{if(au.duration)au.currentTime=e.target.value/1000*au.duration;};
-down($("b_tap"),()=>{if(au.paused||S.pos>=BARS.length)return;const b=BARS[S.pos];
-  S.bars=S.bars.filter(x=>!(x[1]===b[0]&&x[2]===b[1]));S.bars.push([+au.currentTime.toFixed(3),b[0],b[1]]);S.pos++;flash($("b_tap"));save();});
-$("b_undo").onclick=()=>{if(S.pos>0)S.pos--;const b=BARS[S.pos];S.bars=S.bars.filter(x=>!(x[1]===b[0]&&x[2]===b[1]));save();};
-$("b_skip").onclick=()=>{if(S.pos<BARS.length)S.pos++;save();};
-au.onchange=()=>{$("b_play").textContent=au.paused?"▶︎ 再生":"⏸ 停止";};
-setInterval(()=>{$("time").textContent=fmt(au.currentTime);$("time1").textContent=fmt(au.currentTime);
+$("undo").onclick=()=>{S.t.pop();save();};
+$("cut").onclick=()=>{const n=au.currentTime;if(confirm(fmt(n)+" より後のタップを消しますか？")){S.t=S.t.filter(t=>t<=n);save();}};
+au.onchange=()=>{$("play").textContent=au.paused?"▶︎ 再生":"⏸ 停止";};
+setInterval(()=>{$("time").textContent=fmt(au.currentTime);
   if(au.duration&&document.activeElement!==$("seek"))$("seek").value=au.currentTime/au.duration*1000;},100);
-document.addEventListener("keydown",e=>{if(e.code==="Space"){e.preventDefault();
-  ($("p1").classList.contains("hide")?$("b_tap"):$("h_tap")).dispatchEvent(new PointerEvent("pointerdown"));}});
-$("copy").onclick=async()=>{try{await navigator.clipboard.writeText($("out").value);alert("コピーしました。チャットに貼ってください");}
+setInterval(render,500);
+$("copy").onclick=async()=>{render();try{await navigator.clipboard.writeText($("out").value);alert("コピーしました。チャットに貼ってください");}
   catch(e){const o=$("out");o.focus();o.select();document.execCommand("copy");alert("コピーしました");}};
-$("clear").onclick=()=>{if(confirm("記録を全部消しますか？")){S.heads=[];S.bars=[];S.pos=0;save();}};
+$("clear").onclick=()=>{if(confirm("タップを全部消しますか？")){S.t=[];save();}};
+au.currentTime=30;
 render();
 </script>
 </body>

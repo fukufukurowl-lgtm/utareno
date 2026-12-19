@@ -59,3 +59,24 @@ if d:
 for k, v in marks.items():
     if k not in ("D", "ACT1開始"):
         print(f"mark {k}: {np.round(v, 2).tolist()}")
+
+# ---- v3 (tap every beat): estimate the song start from the first tapped beats
+v3 = [float(l[0]) for l in lines if len(l) == 1]
+if v3:
+    T = np.sort(np.array(v3))
+    k = np.arange(min(8, len(T)))
+    slope, icpt = np.polyfit(k, T[:len(k)], 1)
+    print(f"v3: {len(T)} beat taps from {T[0]:.3f}s; first {len(k)} taps -> ♩={60 / slope:.1f}, "
+          f"scatter {np.std(T[:len(k)] - (icpt + slope * k)) * 1000:.0f} ms")
+    y = np.fromfile(f"{ANA}/show22.f32", np.float32)
+    def level(t):
+        i = int(t * 22050); w = y[max(0, i - 1100):i + 2200]
+        return float(20 * np.log10(np.sqrt((w ** 2).mean()) + 1e-9))
+    print("  extrapolated grid before the first tap (beat, time, loudness dB, nearest tracked beat):")
+    for j in range(-12, 1):
+        t = icpt + slope * j
+        nb = beats[np.argmin(abs(beats - t))]
+        print(f"   {j:+3d}  {t:8.3f}  {level(t):6.1f} dB   beat {nb:8.3f} ({(nb - t) * 1000:+4.0f} ms)")
+    sn = np.array([beats[np.argmin(abs(beats - t))] for t in T])
+    off = (T - sn) * 1000
+    print(f"  taps vs tracked beats: median {np.median(off):+.0f} ms, within 100 ms {np.mean(abs(off) < 100) * 100:.0f}%")
