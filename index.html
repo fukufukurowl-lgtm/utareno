@@ -88,7 +88,7 @@ header h1{font-size:17px;margin:0;flex:1;white-space:nowrap;overflow:hidden;text
 .takerow.sel{background:var(--accent-soft);}
 .takerow .tn{flex:1;font-size:14px;font-weight:600;}
 .takerow .td{font-size:11px;color:var(--sub);font-weight:normal;margin-top:2px;}
-.takerow .tdel{width:38px;height:38px;border-radius:10px;font-size:16px;flex:none;}
+.takerow .tdel,.takerow .tan{width:38px;height:38px;border-radius:10px;font-size:16px;flex:none;}
 
 /* ===== モーダル共通 ===== */
 .modal{position:fixed;inset:0;z-index:40;background:rgba(40,35,28,.45);
@@ -167,7 +167,8 @@ header h1{font-size:17px;margin:0;flex:1;white-space:nowrap;overflow:hidden;text
       <button class="btn-sec" id="importAudio">📂 音声ファイルを取り込む</button>
     </div>
     <div style="font-size:12px;color:var(--sub);margin-top:8px;line-height:1.7;">
-      iPhoneのボイスメモは: ボイスメモで録音 → 共有 → 「"ファイル"に保存」→ ここで取り込む
+      iPhoneのボイスメモは: ボイスメモで録音 → 共有 → 「"ファイル"に保存」→ ここで取り込む<br>
+      🥁 テンポ解析は端末内だけで行われ、音声は外部に送られません。取り込み時に自動で解析します。
     </div>
     <div class="rowbtns"><button class="btn-sec" id="takesClose">閉じる</button></div>
     <input type="file" id="audioFile" accept="audio/*" class="hidden">
@@ -901,14 +902,16 @@ function renderTakes(){
   for(const t of takes){
     const row=document.createElement("div");
     row.className="takerow"+(curTake===t?" sel":"");
-    row.innerHTML=`<div class="tn"></div><button class="tdel">🗑</button>`;
+    row.innerHTML=`<div class="tn"></div><button class="tan" title="テンポ解析">🥁</button><button class="tdel">🗑</button>`;
     const tn=row.querySelector(".tn");
     tn.textContent=t.name;
     const td=document.createElement("div");
     td.className="td";
-    td.textContent=fmtDate(t.createdAt)+(curTake===t?" ・選択中":"");
+    td.textContent=fmtDate(t.createdAt)+(curTake===t?" ・選択中":"")
+      +(t.tempo?` ・♩≈${t.tempo.bpm}(信頼度${t.tempo.conf})`:"");
     tn.appendChild(td);
     row.onclick=()=>{ curTake=t; loadAudio(); renderTakes(); };
+    row.querySelector(".tan").onclick=e=>{ e.stopPropagation(); analyzeTake(t); };
     row.querySelector(".tdel").onclick=async e=>{
       e.stopPropagation();
       if(!confirm(`「${t.name}」を削除しますか?`)) return;
@@ -918,6 +921,108 @@ function renderTakes(){
       renderTakes();
     };
     box.appendChild(row);
+  }
+}
+
+/* ================= テンポ解析(端末内のみ・音声は外部に送らない) ================= */
+const TEMPO_MIN=40, TEMPO_MAX=220;
+/* ch: モノラル波形(Float32Array), sr: サンプルレート → {bpm, conf, alts, ac} | null
+   1) 20msごとの音量(対数)の立ち上がりを「拍の手がかり」にする
+   2) その包絡の自己相関から、40〜220BPMに対応するラグのピークを拾う
+   3) 候補の中で「120BPM付近」を少し優遇して倍・半分の取り違えを抑える */
+function analyzeTempo(ch, sr){
+  const B=Math.max(1,Math.round(sr*0.02));
+  const n=Math.floor(ch.length/B);
+  if(n<100) return null;                       // 2秒未満は解析しない
+  const r=sr/B;                                // 包絡のサンプルレート(Hz)
+  const le=new Float64Array(n);
+  for(let i=0;i<n;i++){
+    let s=0; const o=i*B;
+    for(let j=0;j<B;j++){ const v=ch[o+j]; s+=v*v; }
+    le[i]=Math.log(s/B+1e-10);
+  }
+  const d=new Float64Array(n);
+  for(let i=1;i<n;i++) d[i]=Math.max(0,le[i]-le[i-1]);
+  // 局所平均(±0.5秒)を引いて、ゆっくりした音量変化を除く
+  const K=Math.max(1,Math.round(r*0.5));
+  const pre=new Float64Array(n+1);
+  for(let i=0;i<n;i++) pre[i+1]=pre[i]+d[i];
+  const env=new Float64Array(n);
+  for(let i=0;i<n;i++){
+    const a=Math.max(0,i-K), b=Math.min(n,i+K+1);
+    env[i]=Math.max(0,d[i]-(pre[b]-pre[a])/(b-a));
+  }
+  let m=0; for(let i=0;i<n;i++) m+=env[i]; m/=n;
+  for(let i=0;i<n;i++) env[i]-=m;
+  let e0=0; for(let i=0;i<n;i++) e0+=env[i]*env[i];
+  if(e0<=0) return null;                       // 無音
+  const lagMin=Math.max(2,Math.floor(60*r/TEMPO_MAX));
+  const lagMax=Math.min(n-3,Math.ceil(60*r/TEMPO_MIN)+1);
+  const ac=new Float64Array(lagMax+2);
+  for(let L=0;L<=lagMax+1;L++){
+    let s=0; for(let i=0;i+L<n;i++) s+=env[i]*env[i+L];
+    ac[L]=s/e0;
+  }
+  const cands=[];
+  for(let L=lagMin;L<=lagMax;L++){
+    if(ac[L]<=0||ac[L]<ac[L-1]||ac[L]<ac[L+1]) continue;
+    const a=ac[L-1], b=ac[L], c=ac[L+1];
+    const den=a-2*b+c;
+    const dl=den!==0?Math.max(-0.5,Math.min(0.5,0.5*(a-c)/den)):0;  // 放物線補間
+    const bpm=60*r/(L+dl);
+    if(bpm<TEMPO_MIN||bpm>TEMPO_MAX) continue;
+    const prior=Math.exp(-0.5*Math.pow(Math.log2(bpm)-Math.log2(120),2));
+    cands.push({bpm, ac:b, score:b*prior});
+  }
+  cands.sort((x,y)=>y.score-x.score);
+  const picked=[];
+  for(const c of cands){
+    if(picked.every(p=>Math.abs(p.bpm-c.bpm)/p.bpm>0.04)) picked.push(c);
+    if(picked.length>=3) break;
+  }
+  if(!picked.length) return null;
+  const best=picked[0], second=picked[1];
+  const ratio=second?best.score/Math.max(1e-6,second.score):99;
+  const conf=(best.ac>=0.35&&ratio>=1.2)?"高":(best.ac>=0.2?"中":"低");
+  return {
+    bpm:Math.round(best.bpm*10)/10,
+    conf,
+    alts:picked.slice(1).map(p=>Math.round(p.bpm)),
+    ac:Math.round(best.ac*100)/100
+  };
+}
+/* Blob(音声ファイル/録音)をモノラルのFloat32Arrayにデコード */
+async function decodeMono(blob){
+  const AC=window.AudioContext||window.webkitAudioContext;
+  if(!AC) throw new Error("no AudioContext");
+  const ctx=new AC();
+  try{
+    const buf=await ctx.decodeAudioData(await blob.arrayBuffer());
+    const nc=buf.numberOfChannels, len=buf.length;
+    const mono=new Float32Array(len);
+    for(let c=0;c<nc;c++){
+      const d=buf.getChannelData(c);
+      for(let i=0;i<len;i++) mono[i]+=d[i]/nc;
+    }
+    return {data:mono, sr:buf.sampleRate};
+  }finally{
+    ctx.close();
+  }
+}
+/* テイクを解析して結果をテイクに保存 */
+async function analyzeTake(t){
+  toast("テンポを解析中…");
+  try{
+    const {data,sr}=await decodeMono(t.blob);
+    const r=analyzeTempo(data,sr);
+    if(!r){ toast("音が小さいか短すぎて解析できません"); return; }
+    t.tempo={...r, at:Date.now()};
+    await idbPut("takes",t);
+    renderTakes();
+    const alt=r.alts.length?`(他の候補: ${r.alts.join(", ")})`:"";
+    toast(`♩≈${r.bpm} BPM ・信頼度${r.conf} ${alt}`);
+  }catch(err){
+    toast("解析できませんでした(音声形式を確認してね)");
   }
 }
 
@@ -1020,7 +1125,7 @@ async function exportBackup(){
   const allTakes=await idbAll("takes");
   const takesOut=[];
   for(const t of allTakes){
-    takesOut.push({id:t.id, songId:t.songId, name:t.name, createdAt:t.createdAt, data:await blobToDataURL(t.blob)});
+    takesOut.push({id:t.id, songId:t.songId, name:t.name, createdAt:t.createdAt, tempo:t.tempo||null, data:await blobToDataURL(t.blob)});
   }
   const data={app:"utareno", version:3, exportedAt:new Date().toISOString(), songs, takes:takesOut};
   const blob=new Blob([JSON.stringify(data)],{type:"application/json"});
@@ -1050,7 +1155,7 @@ async function importBackup(file){
       for(const t of data.takes){
         if(!t.data) continue;
         const blob=await (await fetch(t.data)).blob();
-        await idbPut("takes",{id:t.id, songId:t.songId, name:t.name, createdAt:t.createdAt, blob});
+        await idbPut("takes",{id:t.id, songId:t.songId, name:t.name, createdAt:t.createdAt, tempo:t.tempo||null, blob});
         takesIn++;
       }
     }
@@ -1094,7 +1199,8 @@ $("audioFile").onchange=async e=>{
   await idbPut("takes",take);
   takes.unshift(take); curTake=take;
   loadAudio(); renderTakes();
-  toast("取り込みました");
+  toast("取り込みました。テンポを解析します");
+  analyzeTake(take);
 };
 
 $("homeMenuBtn").onclick=()=>$("homeMenu").classList.remove("hidden");
