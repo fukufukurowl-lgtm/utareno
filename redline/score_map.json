@@ -106,7 +106,7 @@
    },
    "cut": [
     [
-     112,
+     111,
      112
     ]
    ]
@@ -182,7 +182,7 @@
    },
    "cut": [
     [
-     8,
+     9,
      9
     ],
     [
@@ -262,6 +262,6 @@
   "Act3: the bars from the end of D-5 to AIZO are one bar longer (+4 beats); placed on m47 (user)",
   "Act2: 30 bars played after m33 (score 32); m63-64 taken as cut (guess)",
   "Act3 starts at 4:38.2; extra bar after m47 confirmed by the taps; last hit is m143 b1",
-  "Act2 (user): m1 is the BD's opening bar and overlaps the end of Act1 (Act1 m112 dropped); m2 starts at 3:11.55; m8-9 taken as cut"
+  "Act2 (user): m1 starts one bar into the end of Act1 (Act1 m111-112 overlap it); m2 = BD opening; m9 taken as cut"
  ]
 }
