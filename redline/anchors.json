@@ -1,12 +1,6 @@
 {
  "anchors": [
   [
-   1,
-   1,
-   36.87,
-   "estimate: first beat before BD entry"
-  ],
-  [
    2,
    11,
    200.9,
@@ -23,9 +17,213 @@
    142,
    466.6,
    "final hit"
+  ],
+  [
+   1,
+   1,
+   42.77,
+   "first battery hit; matches the taps extrapolated back (42.84)"
+  ],
+  [
+   1,
+   2,
+   44.222,
+   "tap (2 takes averaged)"
+  ],
+  [
+   1,
+   3,
+   45.587,
+   "tap (2 takes averaged)"
+  ],
+  [
+   1,
+   4,
+   46.916,
+   "tap (2 takes averaged)"
+  ],
+  [
+   1,
+   5,
+   48.303,
+   "tap (2 takes averaged)"
+  ],
+  [
+   1,
+   6,
+   49.673,
+   "tap (2 takes averaged)"
+  ],
+  [
+   1,
+   7,
+   51.087,
+   "tap (2 takes averaged)"
+  ],
+  [
+   1,
+   8,
+   52.405,
+   "tap (2 takes averaged)"
+  ],
+  [
+   1,
+   9,
+   53.775,
+   "tap (2 takes averaged)"
+  ],
+  [
+   1,
+   10,
+   55.162,
+   "tap (2 takes averaged)"
+  ],
+  [
+   1,
+   11,
+   56.549,
+   "tap (2 takes averaged)"
+  ],
+  [
+   1,
+   12,
+   57.945,
+   "tap (2 takes averaged)"
+  ],
+  [
+   1,
+   13,
+   59.204,
+   "tap (2 takes averaged)"
+  ],
+  [
+   1,
+   14,
+   60.714,
+   "tap (2 takes averaged)"
+  ],
+  [
+   1,
+   15,
+   62.09,
+   "tap (2 takes averaged)"
+  ],
+  [
+   1,
+   16,
+   63.446,
+   "tap (2 takes averaged)"
+  ],
+  [
+   1,
+   17,
+   64.868,
+   "tap (2 takes averaged)"
+  ],
+  [
+   1,
+   18,
+   66.209,
+   "tap (2 takes averaged)"
+  ],
+  [
+   1,
+   19,
+   67.66,
+   "tap (2 takes averaged)"
+  ],
+  [
+   1,
+   20,
+   69.059,
+   "tap (2 takes averaged)"
+  ],
+  [
+   1,
+   21,
+   70.374,
+   "tap (2 takes averaged)"
+  ],
+  [
+   1,
+   22,
+   71.753,
+   "tap (2 takes averaged)"
+  ],
+  [
+   1,
+   23,
+   73.149,
+   "tap (2 takes averaged)"
+  ],
+  [
+   1,
+   24,
+   74.556,
+   "tap (2 takes averaged)"
+  ],
+  [
+   1,
+   25,
+   75.941,
+   "tap (2 takes averaged)"
+  ],
+  [
+   1,
+   26,
+   77.311,
+   "tap (2 takes averaged)"
+  ],
+  [
+   1,
+   27,
+   78.666,
+   "tap (2 takes averaged)"
+  ],
+  [
+   1,
+   28,
+   79.99,
+   "tap (2 takes averaged)"
+  ],
+  [
+   1,
+   29,
+   81.34,
+   "tap (2 takes averaged)"
+  ],
+  [
+   1,
+   30,
+   82.75,
+   "tap (2 takes averaged)"
+  ],
+  [
+   1,
+   31,
+   83.963,
+   "tap (2 takes averaged)"
+  ],
+  [
+   1,
+   32,
+   85.333,
+   "tap (2 takes averaged)"
+  ],
+  [
+   1,
+   33,
+   86.695,
+   "tap (2 takes averaged)"
+  ],
+  [
+   2,
+   1,
+   191.55,
+   "battery returns after the Act1 m111-112 rest (forward count from the taps agrees)"
   ]
  ],
- "video_start": 34.0,
+ "video_start": 39.8,
  "video_end": 470.0,
- "source": "landmarks"
+ "source": "user taps"
 }

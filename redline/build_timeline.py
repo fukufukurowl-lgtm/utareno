@@ -61,6 +61,10 @@ for (a0, b0, t0), (a1, b1, t1) in zip(anchors[:-1], anchors[1:]):
     if m == n:
         beat_t[c0:c1 + 1] = P
         continue
+    if abs(m - n) <= 2:     # a stray or missed detection: space the score beats over the tracked ones
+        beat_t[c0:c1 + 1] = (np.linspace(t0, t1, n + 1) if n <= 8 else
+                              np.interp(np.linspace(0, m, n + 1), np.arange(m + 1), P))
+        continue
     mismatch.append((t0, t1, m - n, (a0, b0), (a1, b1)))
     warnings.append(f"{t0:.1f}-{t1:.1f}s: tracked {m} beats vs score {n}")
     k = min(m, n) // 2 - 2          # labelled straight from each end
@@ -114,7 +118,14 @@ for i, k, c in beat_rows:
     b = bars[i]
     t = float(beat_t[c])
     half = 8 if b["status"] == "brass" else 2      # brass: much wider window
-    bpm = local_bpm(t, half)
+    # tempo from the labelled beats (tracked beats where the counts agree), so fills,
+    # flams and stray detections between beats do not read as tempo changes
+    seg = beat_t[max(0, c - half):c + half + 2]
+    dd = np.diff(seg[~np.isnan(seg)])
+    dd = dd[(dd > 0.2) & (dd < 0.6)]
+    bpm = float(60 / np.median(dd)) if len(dd) else None
+    if seam[max(0, c - half):c + half + 1].any():   # labels squeezed here: use the real beats
+        bpm = local_bpm(t, half)
     dev = None if bpm is None else 100 * (bpm - b["score_bpm"]) / b["score_bpm"]
     near = np.searchsorted(hits_all, t)
     dt = min([abs(hits_all[j] - t) for j in (near - 1, near) if 0 <= j < len(hits_all)] or [9])
