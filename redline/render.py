@@ -225,7 +225,8 @@ def draw_graph(cv, now):
         x = xt(t0s[j], now)
         if x < GX0 - 2 or x > GX1 + 2: continue
         cv.drawLine(x, BASE - 6, x, BASE + 6, paint(WHITE, 0.8, 1.3))
-        text(cv, str(bars[j]["bar"]), x, GY1 - 6, LAT[500], 10, "#5a5a64", align="c")
+        lab = str(bars[j]["bar"]) + (f"={bars[j]['also'][1]}" if bars[j].get("also") else "")
+        text(cv, lab, x, GY1 - 6, LAT[500], 10, "#e0b050" if bars[j].get("also") else "#5a5a64", align="c")
         if bars[j]["letter"]:
             lt = bars[j]["letter"]
             f = font(LAT[600], 12); w = max(22, f.measureText(lt) + 10)
@@ -341,6 +342,9 @@ def draw_hud(cv, now, b, st, d_now):
                (str(bn), LAT[700], 20, WHITE), (" 拍目", JP[500], 13.5, "#b6b6be"),
                ("    " + b["meter"], LAT[500], 14, "#b6b6be"), ("    ♩", JP[500], 14, "#b6b6be"),
                (f"={b['score_bpm']}", LAT[500], 14, "#b6b6be")], x, 140)
+    if b.get("also"):
+        mixed(cv, [("＝ ", JP[500], 13, "#e0b050"), (f"ACT {b['also'][0]}", LAT[700], 15, "#e0b050"),
+                   (f"  {b['also'][1]}", LAT[700], 15, "#e0b050"), (" 小節目と同じ小節", JP[500], 13, "#e0b050")], 73, 166)
     # top-right tempo
     text(cv, "本番のテンポ", 1233, 49, JP[500], 13, "#c4c4cc", align="r")
     if st in ("ok", "brass"):

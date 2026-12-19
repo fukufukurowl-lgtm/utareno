@@ -39,6 +39,10 @@ def bar_list(act):
 
 
 bars = [b for act in (1, 2, 3) for b in bar_list(act)]
+for b in bars:                           # bars shared with the end of the previous act
+    n = score["acts"][b["act"] - 1].get("same_as_prev_act", {}).get(str(b["bar"]))
+    if n:
+        b["also"] = [b["act"] - 1, n]
 key = {(b["act"], b["bar"]): i for i, b in enumerate(bars)}
 # cumulative score beats at each bar start (global, across acts)
 cum = np.concatenate([[0], np.cumsum([b["beats"] for b in bars])])
