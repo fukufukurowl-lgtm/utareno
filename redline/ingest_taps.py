@@ -14,10 +14,10 @@ lat = [l for l in lines if l[0] == "LATENCY_MS"]
 if lat:
     print("latency check:", " ".join(lat[0][1:]))
 lines = [l for l in lines if l[0].replace(".", "", 1).isdigit()]
-taps = [(float(l[0]), l[1]) for l in lines]
+taps = [(float(l[0]), l[1] if len(l) > 1 else "V") for l in lines]
 # v2 (tap_phone.html): "t HEAD" = song start takes, "t BAR act bar" = a tapped bar head
-bar_taps = [(float(l[0]), int(l[2]), int(l[3])) for l in lines if l[1] == "BAR"]
-taps = [(t, "ACT1開始" if k == "HEAD" else k) for t, k in taps if k != "BAR"]
+bar_taps = [(float(l[0]), int(l[2]), int(l[3])) for l in lines if len(l) > 3 and l[1] == "BAR"]
+taps = [(t, "ACT1開始" if k == "HEAD" else k) for t, k in taps if k not in ("BAR", "V")]
 marks = {}
 for t, k in taps:
     marks.setdefault(k, []).append(t)
