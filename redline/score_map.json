@@ -103,7 +103,13 @@
    ],
    "notes": {
     "76": "Bending Effect"
-   }
+   },
+   "cut": [
+    [
+     112,
+     112
+    ]
+   ]
   },
   {
    "act": 2,
@@ -176,7 +182,7 @@
    },
    "cut": [
     [
-     7,
+     8,
      9
     ],
     [
@@ -254,8 +260,8 @@
  "performance_notes": [
   "Act1 H: m79 is played as 4/4 (score 5/4) -> one beat fewer (user)",
   "Act3: the bars from the end of D-5 to AIZO are one bar longer (+4 beats); placed on m47 (user)",
-  "Act2: only 7 bars are played before m11 (score 10); taps show the last one slowing like m10 (164), so m7-9 are taken as cut (guess, user to confirm)",
   "Act2: 30 bars played after m33 (score 32); m63-64 taken as cut (guess)",
-  "Act3 starts at 4:38.2; extra bar after m47 confirmed by the taps; last hit is m143 b1"
+  "Act3 starts at 4:38.2; extra bar after m47 confirmed by the taps; last hit is m143 b1",
+  "Act2 (user + BD part): m1 is the rest bar before the BD's opening figure (m2); Act2 m1 overlaps the end of Act1, so Act1 m112 is dropped; m8-9 taken as cut"
  ]
 }

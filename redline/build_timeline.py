@@ -22,6 +22,10 @@ def bar_list(act):
     a = score["acts"][act - 1]
     out = []
     cut = a.get("cut", [])
+    if a.get("pickup"):                  # a lead-in bar before m1 (e.g. the BD's opening figure)
+        pk = a["pickup"]
+        out.append(dict(act=act, bar=0, meter=pk["meter"], beats=BEATS[pk["meter"]],
+                        score_bpm=a["tempo"][0][1], letter=pk["label"], rest_all=False, title=a["title"]))
     for b in range(1, a["bars"] + 1):
         if any(lo <= b <= hi for lo, hi in cut):
             continue                     # not played in the performance
