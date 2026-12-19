@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>REDLINE 拍タップ</title>
+<style>
+:root{--bg:#121216;--card:#1c1c22;--ink:#eee;--sub:#8b8b96;--red:#e8334a;--line:#2c2c35;}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Hiragino Sans","Noto Sans JP",sans-serif;padding:14px 14px 30px;}
+h1{font-size:17px;margin:0 0 4px;letter-spacing:.06em;}
+.sub{font-size:12px;color:var(--sub);line-height:1.7;}
+.row{display:flex;gap:8px;margin-top:10px;align-items:center;flex-wrap:wrap;}
+button,label.btn{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:11px 14px;font-size:14px;font-family:inherit;}
+label.btn input{display:none;}
+#tap{display:block;width:100%;height:42vh;margin-top:12px;border-radius:22px;background:#2a1118;border:2px solid var(--red);
+  color:#fff;font-size:30px;font-weight:800;letter-spacing:.1em;touch-action:manipulation;}
+#tap.flash{background:var(--red);}
+#time{font-size:28px;font-weight:800;font-variant-numeric:tabular-nums;}
+select,input[type=text]{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:9px;font-size:15px;}
+input[type=text]{width:84px;}
+textarea{width:100%;height:120px;margin-top:10px;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:8px;font-size:12px;}
+.marks button{padding:8px 10px;font-size:13px;}
+#seek{flex:1;accent-color:var(--red);}
+</style>
+</head>
+<body>
+<h1>REDLINE 拍タップ</h1>
+<div class="sub">音源を再生しながら <b>小節の頭（1拍目）</b> で大きなボタンを叩いてください。区切りの場所ではマークのボタンも押してください。遅く再生しても時刻は正しく記録されます。最後に「書き出し」の中身をそのまま送ってください。</div>
+<div class="row">
+  <label class="btn">🎵 音源を選ぶ<input type="file" id="file" accept="audio/*,video/*"></label>
+  <span id="fname" class="sub"></span>
+</div>
+<div class="row">
+  <button id="play">▶︎ 再生</button>
+  <button id="back">-5秒</button>
+  <span id="time">0:00.0</span>
+</div>
+<div class="row"><input type="range" id="seek" min="0" max="1000" value="0"></div>
+<div class="row">
+  速度 <select id="rate"><option>1</option><option>0.9</option><option>0.75</option><option>0.5</option></select>
+  開始 <input type="text" id="from" placeholder="0:40"> <button id="go">そこへ</button>
+</div>
+<button id="tap">小節の頭</button>
+<div class="row marks">
+  <button data-m="ACT1開始">ACT1開始</button>
+  <button data-m="ACT2開始">ACT2開始</button>
+  <button data-m="ACT3開始">ACT3開始</button>
+  <button data-m="AIZO開始">AIZO開始</button>
+  <button data-m="テンポ変化">テンポ変化</button>
+  <button data-m="楽譜とズレ">楽譜とズレ</button>
+  <button data-m="終わり">終わり</button>
+</div>
+<div class="row">
+  <button id="undo">↶ 1つ取り消し</button>
+  <span class="sub" id="count">0 タップ</span>
+</div>
+<div class="row"><button id="exp">書き出し</button><button id="copy">コピー</button><button id="clear">全部消す</button></div>
+<textarea id="out" readonly placeholder="ここに書き出されます"></textarea>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const audio=new Audio();
+let taps=JSON.parse(localStorage.getItem("redlineTaps")||"[]");
+const save=()=>{localStorage.setItem("redlineTaps",JSON.stringify(taps));$("count").textContent=taps.filter(t=>t.k==="D").length+" タップ / マーク "+taps.filter(t=>t.k!=="D").length;};
+const fmt=s=>{s=Math.max(0,s||0);return Math.floor(s/60)+":"+(s%60).toFixed(1).padStart(4,"0");};
+const parse=s=>{const m=String(s).trim().match(/^(\d+):(\d+(?:\.\d+)?)$/);return m?+m[1]*60+ +m[2]:parseFloat(s)||0;};
+$("file").onchange=e=>{const f=e.target.files[0];if(!f)return;audio.src=URL.createObjectURL(f);$("fname").textContent=f.name;};
+$("play").onclick=()=>{if(!audio.src)return alert("先に音源を選んでね");if(audio.paused){audio.play();$("play").textContent="⏸ 停止";}else{audio.pause();$("play").textContent="▶︎ 再生";}};
+$("back").onclick=()=>{audio.currentTime=Math.max(0,audio.currentTime-5);};
+$("rate").onchange=e=>{audio.playbackRate=+e.target.value;};
+$("go").onclick=()=>{audio.currentTime=parse($("from").value);};
+$("seek").oninput=e=>{if(audio.duration)audio.currentTime=e.target.value/1000*audio.duration;};
+setInterval(()=>{$("time").textContent=fmt(audio.currentTime);if(audio.duration&&document.activeElement!==$("seek"))$("seek").value=audio.currentTime/audio.duration*1000;},100);
+function tap(){if(audio.paused)return;taps.push({k:"D",t:+audio.currentTime.toFixed(3),r:audio.playbackRate});save();
+  $("tap").classList.add("flash");setTimeout(()=>$("tap").classList.remove("flash"),80);}
+$("tap").addEventListener("pointerdown",e=>{e.preventDefault();tap();});
+document.addEventListener("keydown",e=>{if(e.code==="Space"){e.preventDefault();tap();}});
+document.querySelectorAll(".marks button").forEach(b=>b.onclick=()=>{taps.push({k:b.dataset.m,t:+audio.currentTime.toFixed(3)});save();});
+$("undo").onclick=()=>{taps.pop();save();};
+$("clear").onclick=()=>{if(confirm("全部消しますか?")){taps=[];save();}};
+$("exp").onclick=()=>{const s=[...taps].sort((a,b)=>a.t-b.t);$("out").value="REDLINE_TAPS v1\n"+s.map(t=>`${t.t.toFixed(3)} ${t.k}${t.r&&t.r!==1?" x"+t.r:""}`).join("\n");};
+$("copy").onclick=async()=>{$("exp").onclick();try{await navigator.clipboard.writeText($("out").value);alert("コピーしました");}catch(e){$("out").select();}};
+save();
+</script>
+</body>
+</html>

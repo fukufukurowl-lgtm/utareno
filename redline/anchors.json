@@ -1,0 +1,6 @@
+{"anchors": [[1, 1, 36.87, "estimate: first beat before BD entry"],
+             [2, 11, 200.9, "last battery hit before the Act2 A-C rest"],
+             [2, 33, 233.5, "battery re-entry after the rest"],
+             [3, 46, 340.6, "fff hit before AIZO"],
+             [3, 142, 466.6, "final hit"]],
+ "video_start": 34.0, "video_end": 470.0, "source": "landmarks"}
