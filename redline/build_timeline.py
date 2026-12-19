@@ -15,7 +15,7 @@ beats = np.load(f"{ANA}/beats_bat.npy")
 hits_hi = np.load(f"{ANA}/hits3.npy", allow_pickle=True).item()["hi"][:, 0]
 brass = np.load(f"{ANA}/brasshits.npy")
 
-BEATS = {"4/4": 4, "2/4": 2, "3/4": 3, "5/4": 5, "6/4": 6, "2/2": 4}
+BEATS = {"4/4×2": 8, "4/4": 4, "2/4": 2, "3/4": 3, "5/4": 5, "6/4": 6, "2/2": 4}
 
 
 def bar_list(act):

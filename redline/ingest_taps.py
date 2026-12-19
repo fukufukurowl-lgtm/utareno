@@ -11,6 +11,9 @@ ANA, TAPS = sys.argv[1:3]
 beats = np.load(f"{ANA}/beats_bat.npy")
 lines = [l.split() for l in open(TAPS, encoding="utf-8").read().splitlines() if l.strip() and not l.startswith("REDLINE")]
 taps = [(float(l[0]), l[1]) for l in lines]
+# v2 (tap_phone.html): "t HEAD" = song start takes, "t BAR act bar" = a tapped bar head
+bar_taps = [(float(l[0]), int(l[2]), int(l[3])) for l in lines if l[1] == "BAR"]
+taps = [(t, "ACT1開始" if k == "HEAD" else k) for t, k in taps if k != "BAR"]
 marks = {}
 for t, k in taps:
     marks.setdefault(k, []).append(t)
@@ -26,12 +29,20 @@ if "ACT1開始" in marks:
     t1, ok = snap(m)
     print(f"ACT1開始: {len(raw)} taps {np.round(raw, 3).tolist()}  spread {raw.std() * 1000:.0f} ms -> {m:.3f}s"
           f" -> {'snapped to beat ' if ok else 'kept (no beat nearby) '}{t1:.3f}s")
-    anc["anchors"] = [[1, 1, round(t1, 3)]]
+    anc["anchors"] = [x for x in anc["anchors"] if (x[0], x[1]) != (1, 1)] + [[1, 1, round(t1, 3), "user taps"]]
     anc["video_start"] = round(max(0.0, t1 - 3.0), 2)
     anc["source"] = "user taps"
     json.dump(anc, open("anchors.json", "w"), ensure_ascii=False, indent=1)
     print("anchors.json updated")
 
+if bar_taps:
+    have = {(x[0], x[1]) for x in anc["anchors"]}
+    for t, a, b in bar_taps:
+        s_, ok = snap(t, 0.10)
+        anc["anchors"] = [x for x in anc["anchors"] if (x[0], x[1]) != (a, b)] + [[a, b, round(s_, 3), "tap"]]
+    anc["source"] = "user taps"
+    json.dump(anc, open("anchors.json", "w"), ensure_ascii=False, indent=1)
+    print(f"{len(bar_taps)} bar taps -> anchors.json")
 d = [t for t, k in taps if k == "D"]
 if d:
     tl = json.load(open("timeline.json"))

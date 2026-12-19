@@ -39,7 +39,7 @@
     [
      79,
      79,
-     "5/4"
+     "4/4"
     ],
     [
      80,
@@ -186,6 +186,16 @@
    "meter": [
     [
      1,
+     46,
+     "4/4"
+    ],
+    [
+     47,
+     47,
+     "4/4×2"
+    ],
+    [
+     48,
      115,
      "4/4"
     ],
@@ -241,5 +251,9 @@
     "142": "last hit (beat 1)"
    }
   }
+ ],
+ "performance_notes": [
+  "Act1 H: m79 is played as 4/4 (score 5/4) -> one beat fewer (user)",
+  "Act3: the bars from the end of D-5 to AIZO are one bar longer (+4 beats); placed on m47 (user)"
  ]
 }
