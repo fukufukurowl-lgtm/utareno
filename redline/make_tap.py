@@ -1,7 +1,8 @@
 """Build tap_phone.html: a phone page with the show audio built in, for tapping
 (1) the start of the song several times and (2) the head of every bar.
 
-usage: python3 make_tap.py <audio.m4a> <out.html>   (reads score_map.json, timeline.json)
+usage: python3 make_tap.py <audio file | -> <out.html>   (reads timeline.json)
+"-" builds a light page without audio: the user picks the file.
 """
 import base64, json, sys
 
@@ -15,7 +16,8 @@ for b in tl["bars"]:
     if b["letter"]:
         cur = b["letter"]
     bars.append([b["act"], b["bar"], cur, b["meter"], round(b["t0"], 2)])
-audio = base64.b64encode(open(AUDIO, "rb").read()).decode()
+audio = "" if AUDIO == "-" else base64.b64encode(open(AUDIO, "rb").read()).decode()
+mime = "audio/mpeg" if AUDIO.endswith(".mp3") else "audio/mp4"
 
 html = r"""<!DOCTYPE html>
 <html lang="ja">
@@ -51,7 +53,8 @@ textarea{width:100%;height:110px;margin-top:8px;background:var(--card);color:var
 </head>
 <body>
 <h1>REDLINE 頭タップ</h1>
-<div class="sub">音源は入っています。イヤホン推奨。記録はこのページに残るので、途中でやめても大丈夫です。</div>
+<div class="sub" id="intro">音源は入っています。イヤホン推奨。記録はこのページに残るので、途中でやめても大丈夫です。</div>
+<div class="row hide" id="pick"><label style="background:#2a1118;border:2px solid var(--red);border-radius:12px;padding:12px 16px;font-size:16px;font-weight:700">🎵 本番の音源を選ぶ<input type="file" id="file" accept="audio/*,video/*" style="display:none"></label><span id="fname" class="sub"></span></div>
 <div class="tabs"><button id="t1" class="on">① 曲の始まり</button><button id="t2">② 小節の頭</button></div>
 
 <div id="p1">
@@ -82,11 +85,13 @@ textarea{width:100%;height:110px;margin-top:8px;background:var(--card);color:var
 <div class="row"><button id="copy">📋 結果をコピー</button><button id="clear">全部消す</button></div>
 <textarea id="out" readonly placeholder="結果（コピーしてチャットに貼ってください）"></textarea>
 
-<audio id="au" preload="auto" src="data:audio/mp4;base64,__AUDIO__"></audio>
+<audio id="au" preload="auto" __SRC__></audio>
 <script>
 "use strict";
 const BARS=__BARS__;   // [act, bar, letter, meter, estimated start]
 const $=id=>document.getElementById(id), au=$("au");
+if(!au.getAttribute("src")){$("pick").classList.remove("hide");$("intro").textContent="最初に本番の音源（mp3）を選んでください。記録はこのページに残ります。";
+  $("file").onchange=e=>{const f=e.target.files[0];if(f){au.src=URL.createObjectURL(f);$("fname").textContent=f.name;}};}
 const S=JSON.parse(localStorage.getItem("redlineHead")||'{"heads":[],"bars":[],"pos":0}');
 const save=()=>{localStorage.setItem("redlineHead",JSON.stringify(S));render();};
 const fmt=s=>{s=Math.max(0,s||0);return Math.floor(s/60)+":"+(s%60).toFixed(2).padStart(5,"0");};
@@ -109,7 +114,7 @@ $("t2").onclick=()=>{$("t2").classList.add("on");$("t1").classList.remove("on");
 const flash=el=>{el.classList.add("flash");setTimeout(()=>el.classList.remove("flash"),90);};
 const down=(el,f)=>el.addEventListener("pointerdown",e=>{e.preventDefault();f();});
 // ① song start
-$("h_play").onclick=()=>{au.playbackRate=1;au.currentTime=30;au.play();};
+$("h_play").onclick=()=>{if(!au.src)return alert("先に音源を選んでね");au.playbackRate=1;au.currentTime=30;au.play();};
 down($("h_tap"),()=>{if(au.paused)return;S.heads.push(+au.currentTime.toFixed(3));au.pause();flash($("h_tap"));save();});
 // ② bar heads
 for(let a=1;a<=3;a++){}
@@ -137,6 +142,6 @@ render();
 </body>
 </html>
 """
-html = html.replace("__AUDIO__", audio).replace("__BARS__", json.dumps(bars, ensure_ascii=False))
+html = html.replace("__SRC__", f'src="data:{mime};base64,{audio}"' if audio else "").replace("__BARS__", json.dumps(bars, ensure_ascii=False))
 open(OUT, "w", encoding="utf-8").write(html)
 print(OUT, len(html) // 1024, "KB,", len(bars), "bars")
