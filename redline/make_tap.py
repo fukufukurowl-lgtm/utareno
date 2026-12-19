@@ -55,6 +55,7 @@ textarea{width:100%;height:110px;margin-top:8px;background:var(--card);color:var
 <h1>REDLINE 頭タップ</h1>
 <div class="sub" id="intro">音源は入っています。イヤホン推奨。記録はこのページに残るので、途中でやめても大丈夫です。</div>
 <div class="row hide" id="pick"><label style="background:#2a1118;border:2px solid var(--red);border-radius:12px;padding:12px 16px;font-size:16px;font-weight:700">🎵 本番の音源を選ぶ<input type="file" id="file" accept="audio/*,video/*" style="display:none"></label><span id="fname" class="sub"></span></div>
+<div class="sub" id="st" style="color:#e0b050">音源を準備中…</div>
 <div class="tabs"><button id="t1" class="on">① 曲の始まり</button><button id="t2">② 小節の頭</button></div>
 
 <div id="p1">
@@ -85,13 +86,40 @@ textarea{width:100%;height:110px;margin-top:8px;background:var(--card);color:var
 <div class="row"><button id="copy">📋 結果をコピー</button><button id="clear">全部消す</button></div>
 <textarea id="out" readonly placeholder="結果（コピーしてチャットに貼ってください）"></textarea>
 
-<audio id="au" preload="auto" __SRC__></audio>
+<script type="text/plain" id="b64">__B64__</script>
 <script>
 "use strict";
 const BARS=__BARS__;   // [act, bar, letter, meter, estimated start]
-const $=id=>document.getElementById(id), au=$("au");
-if(!au.getAttribute("src")){$("pick").classList.remove("hide");$("intro").textContent="最初に本番の音源（mp3）を選んでください。記録はこのページに残ります。";
-  $("file").onchange=e=>{const f=e.target.files[0];if(f){au.src=URL.createObjectURL(f);$("fname").textContent=f.name;}};}
+const $=id=>document.getElementById(id);
+const st=m=>{$("st").textContent=m;};
+// Player on the Web Audio API (works where <audio> is blocked); the time it reports is
+// what is being heard: output latency is taken off.
+const au=(()=>{
+  let ctx=null,buf=null,src=null,t0=0,pos=0,rate=1,playing=false;const me={onchange:()=>{}};
+  const lat=()=>ctx?((ctx.outputLatency||0)+(ctx.baseLatency||0)):0;
+  const now=()=>playing?pos+(ctx.currentTime-t0)*rate:pos;
+  function mk(){if(ctx)return;const C=window.AudioContext||window.webkitAudioContext;
+    try{ctx=new C({sampleRate:22050});}catch(e){ctx=new C();}}
+  me.load=async ab=>{mk();st("音源を読み込み中…");
+    try{buf=await new Promise((ok,ng)=>{const r=ctx.decodeAudioData(ab,ok,ng);if(r&&r.then)r.then(ok,ng);});
+      st("準備OK（"+Math.round(buf.duration)+"秒）");}catch(e){st("音源を読み込めませんでした: "+e);}};
+  me.play=()=>{if(!buf){alert("音源がまだ準備できていません");return;}mk();if(ctx.state!=="running")ctx.resume();
+    if(playing)return;src=ctx.createBufferSource();src.buffer=buf;src.playbackRate.value=rate;src.connect(ctx.destination);
+    src.start(0,Math.min(pos,buf.duration-0.05));t0=ctx.currentTime;playing=true;
+    src.onended=()=>{if(playing&&now()>=buf.duration-0.1){playing=false;pos=buf.duration;me.onchange();}};me.onchange();};
+  me.pause=()=>{if(!playing)return;pos=now();playing=false;try{src.stop();}catch(e){}me.onchange();};
+  Object.defineProperties(me,{
+    paused:{get:()=>!playing},
+    duration:{get:()=>buf?buf.duration:0},
+    src:{get:()=>!!buf},
+    currentTime:{get:()=>Math.max(0,now()-(playing?lat()*rate:0)),
+      set:v=>{const p=playing;if(p)me.pause();pos=Math.max(0,Math.min(v,me.duration||v));if(p)me.play();me.onchange();}},
+    playbackRate:{get:()=>rate,set:v=>{if(playing){pos=now();t0=ctx.currentTime;src.playbackRate.value=v;}rate=v;}}});
+  return me;})();
+{const b=$("b64").textContent.trim();
+ if(b){const bin=atob(b),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);au.load(u.buffer);}
+ else{$("pick").classList.remove("hide");$("intro").textContent="最初に本番の音源（mp3）を選んでください。記録はこのページに残ります。";st("音源を選んでください");
+  $("file").onchange=async e=>{const f=e.target.files[0];if(f){$("fname").textContent=f.name;au.load(await f.arrayBuffer());}};}}
 const S=JSON.parse(localStorage.getItem("redlineHead")||'{"heads":[],"bars":[],"pos":0}');
 const save=()=>{localStorage.setItem("redlineHead",JSON.stringify(S));render();};
 const fmt=s=>{s=Math.max(0,s||0);return Math.floor(s/60)+":"+(s%60).toFixed(2).padStart(5,"0");};
@@ -129,7 +157,7 @@ down($("b_tap"),()=>{if(au.paused||S.pos>=BARS.length)return;const b=BARS[S.pos]
   S.bars=S.bars.filter(x=>!(x[1]===b[0]&&x[2]===b[1]));S.bars.push([+au.currentTime.toFixed(3),b[0],b[1]]);S.pos++;flash($("b_tap"));save();});
 $("b_undo").onclick=()=>{if(S.pos>0)S.pos--;const b=BARS[S.pos];S.bars=S.bars.filter(x=>!(x[1]===b[0]&&x[2]===b[1]));save();};
 $("b_skip").onclick=()=>{if(S.pos<BARS.length)S.pos++;save();};
-au.onplay=au.onpause=()=>{$("b_play").textContent=au.paused?"▶︎ 再生":"⏸ 停止";};
+au.onchange=()=>{$("b_play").textContent=au.paused?"▶︎ 再生":"⏸ 停止";};
 setInterval(()=>{$("time").textContent=fmt(au.currentTime);$("time1").textContent=fmt(au.currentTime);
   if(au.duration&&document.activeElement!==$("seek"))$("seek").value=au.currentTime/au.duration*1000;},100);
 document.addEventListener("keydown",e=>{if(e.code==="Space"){e.preventDefault();
@@ -142,6 +170,6 @@ render();
 </body>
 </html>
 """
-html = html.replace("__SRC__", f'src="data:{mime};base64,{audio}"' if audio else "").replace("__BARS__", json.dumps(bars, ensure_ascii=False))
+html = html.replace("__B64__", audio).replace("__BARS__", json.dumps(bars, ensure_ascii=False))
 open(OUT, "w", encoding="utf-8").write(html)
 print(OUT, len(html) // 1024, "KB,", len(bars), "bars")
