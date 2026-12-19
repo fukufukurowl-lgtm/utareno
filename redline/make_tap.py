@@ -69,7 +69,7 @@ textarea{width:100%;height:110px;margin-top:8px;background:var(--card);color:var
 <div class="sub" id="marks"></div>
 <div style="margin-top:18px;padding:12px;border:1px solid var(--line);border-radius:14px">
   <b>遅延チェック</b>
-  <div class="sub">曲を叩くときと同じ状態（同じイヤホン・同じ持ち方）で。メトロノームが ♩=172 → 176 → 182 で8小節ずつ鳴ります。高い音が小節の頭なので、曲のときと同じように<b>小節の頭だけ</b>叩いてください。各テンポの最初の1小節は聞くだけです。</div>
+  <div class="sub">曲を叩くときと同じ状態（同じイヤホン・同じ持ち方）で。メトロノームが ♩=172 → 176 → 182 の順に鳴ります。それぞれ<b>4小節聞くだけ → 4小節叩く</b>。高い音が小節の頭なので、曲のときと同じように<b>小節の頭だけ</b>叩いてください。</div>
   <div class="row"><button id="c_start">▶︎ 遅延チェック開始</button><span id="c_now" style="font-size:18px;font-weight:800"></span></div>
   <button class="big" id="c_tap" style="height:24vh;min-height:140px">小節の頭</button>
   <div class="list" id="c_res"></div>
@@ -138,19 +138,21 @@ $("c_start").onclick=()=>{
   if(CHK.on)return;au.pause();const ctx=au.ctx();let t=ctx.currentTime+0.5;
   CHK.downs=[];CHK.taps=[];CHK.plan=[];
   for(const bpm of [172,176,182]){const b=60/bpm;
-    for(let bar=0;bar<9;bar++){for(let k=0;k<4;k++)click(ctx,t+k*b,k===0);
-      CHK.plan.push({t,bpm,count:bar===0});if(bar>0)CHK.downs.push({t,bpm});t+=4*b;}}
+    for(let bar=0;bar<8;bar++){for(let k=0;k<4;k++)click(ctx,t+k*b,k===0);
+      const listen=bar<4;CHK.plan.push({t,bpm,listen,left:listen?4-bar:8-bar});if(!listen)CHK.downs.push({t,bpm});t+=4*b;}}
   CHK.end=t;CHK.on=true;$("c_res").textContent="";
   const tick=()=>{if(!CHK.on)return;const n=ctx.currentTime;const cur=CHK.plan.filter(p=>p.t<=n).pop();
-    $("c_now").textContent=cur?`♩=${cur.bpm}${cur.count?"（聞くだけ）":""}`:"";
-    if(n>CHK.end+0.3){CHK.on=false;$("c_now").textContent="";chkDone();}else setTimeout(tick,50);};tick();};
+    $("c_now").textContent=cur?`♩=${cur.bpm}　${cur.listen?"聞くだけ":"叩く！"}（あと${cur.left}小節）`:"";
+    $("c_now").style.color=cur&&!cur.listen?"#e8334a":"#8b8b96";
+    $("c_tap").style.opacity=cur&&cur.listen?0.35:1;
+    if(n>CHK.end+0.3){CHK.on=false;$("c_now").textContent="";$("c_tap").style.opacity=1;chkDone();}else setTimeout(tick,50);};tick();};
 $("c_tap").addEventListener("pointerdown",e=>{e.preventDefault();if(!CHK.on)return;
   CHK.taps.push(au.ctx().currentTime-au.lat());flash($("c_tap"));});
 function chkDone(){
   const rows=[];
   for(const t of CHK.taps){let best=null;for(const d of CHK.downs)if(best==null||Math.abs(d.t-t)<Math.abs(best.t-t))best=d;
     if(best&&Math.abs(t-best.t)<0.3)rows.push({bpm:best.bpm,ms:(t-best.t)*1000});}
-  if(rows.length<12){$("c_res").textContent=`小節の頭のタップが少なすぎます（${rows.length}回）。もう一度どうぞ。`;return;}
+  if(rows.length<6){$("c_res").textContent=`小節の頭のタップが少なすぎます（${rows.length}回）。もう一度どうぞ。`;return;}
   const med=a=>{const s=a.slice().sort((p,q)=>p-q),h=s.length>>1;return s.length%2?s[h]:(s[h-1]+s[h])/2;};
   const sd=a=>{const m=a.reduce((x,y)=>x+y)/a.length;return Math.sqrt(a.reduce((x,y)=>x+(y-m)**2,0)/a.length);};
   const f=v=>(v>=0?"+":"")+v.toFixed(0)+"ms";
