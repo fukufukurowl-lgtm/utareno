@@ -182,7 +182,11 @@
    },
    "cut": [
     [
-     61,
+     8,
+     9
+    ],
+    [
+     63,
      64
     ]
    ]
@@ -256,7 +260,8 @@
  "performance_notes": [
   "Act1 H: m79 is played as 4/4 (score 5/4) -> one beat fewer (user)",
   "Act3: the bars from the end of D-5 to AIZO are one bar longer (+4 beats); placed on m47 (user)",
+  "Act2: 30 bars played after m33 (score 32); m63-64 taken as cut (guess)",
   "Act3 starts at 4:38.2; extra bar after m47 confirmed by the taps; last hit is m143 b1",
-  "Act2 (user): counted in score order; m1 = rest bar before the BD opening, m2 = BD opening; taps end at m60, so m61-64 are not reached"
+  "Act2 (user): m1 is the BD's opening bar and overlaps the end of Act1 (Act1 m112 dropped); m2 starts at 3:11.55; m8-9 taken as cut"
  ]
 }
