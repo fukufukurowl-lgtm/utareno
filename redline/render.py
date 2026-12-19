@@ -234,7 +234,7 @@ def draw_graph(cv, now):
             cv.drawRect(r, paint("#101014", 0.9)); cv.drawRect(r, paint("#8a8a94", 0.9, 1))
             text(cv, lt, x, 186, LAT[600], 12, "#d8d8de", align="c")
             cv.drawLine(x, 192, x, GY1, paint("#ffffff", 0.06, 1))
-        if bars[j]["bar"] == 1:   # act boundary
+        if j == 0 or bars[j - 1]["act"] != bars[j]["act"]:   # act boundary
             cv.drawLine(x, 160, x, GY1, paint("#ffffff", 0.25, 1))
             text(cv, f"ACT {bars[j]['act']}", x + 6, 168, LAT[600], 11, "#a8a8b2")
     # every beat: tick on the baseline; filled dot where a battery hit lands on it
@@ -344,7 +344,7 @@ def draw_hud(cv, now, b, st, d_now):
                (f"={b['score_bpm']}", LAT[500], 14, "#b6b6be")], x, 140)
     if b.get("also"):
         mixed(cv, [("＝ ", JP[500], 13, "#e0b050"), (f"ACT {b['also'][0]}", LAT[700], 15, "#e0b050"),
-                   (f"  {b['also'][1]}", LAT[700], 15, "#e0b050"), (" 小節目と同じ小節", JP[500], 13, "#e0b050")], 73, 166)
+                   (f"  {b['also'][1]}", LAT[700], 15, "#e0b050"), (" 小節目（譜面）と同じ小節", JP[500], 13, "#e0b050")], 73, 166)
     # top-right tempo
     text(cv, "本番のテンポ", 1233, 49, JP[500], 13, "#c4c4cc", align="r")
     if st in ("ok", "brass"):

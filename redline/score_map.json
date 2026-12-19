@@ -95,21 +95,14 @@
     "J": 92,
     "K": 106
    },
-   "rest_all": [
-    [
-     111,
-     112
-    ]
-   ],
+   "rest_all": [],
    "notes": {
     "76": "Bending Effect"
    },
-   "cut": [
-    [
-     111,
-     112
-    ]
-   ]
+   "same_as_next_act": {
+    "111": 1,
+    "112": 2
+   }
   },
   {
    "act": 2,
@@ -182,6 +175,10 @@
    },
    "cut": [
     [
+     1,
+     2
+    ],
+    [
      9,
      9
     ],
@@ -189,11 +186,7 @@
      63,
      64
     ]
-   ],
-   "same_as_prev_act": {
-    "1": 111,
-    "2": 112
-   }
+   ]
   },
   {
    "act": 3,
@@ -266,6 +259,6 @@
   "Act3: the bars from the end of D-5 to AIZO are one bar longer (+4 beats); placed on m47 (user)",
   "Act2: 30 bars played after m33 (score 32); m63-64 taken as cut (guess)",
   "Act3 starts at 4:38.2; extra bar after m47 confirmed by the taps; last hit is m143 b1",
-  "Act2 (user): m1 starts one bar into the end of Act1 (Act1 m111-112 overlap it); m2 = BD opening; m9 taken as cut"
+  "Act2 (user): Act2 m1-2 in the BD part are Act1 m111-112; Act2 begins after them, at m3 (3:11.55); m9 taken as cut"
  ]
 }

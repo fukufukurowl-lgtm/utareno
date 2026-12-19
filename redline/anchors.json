@@ -655,14 +655,14 @@
    "tap v4"
   ],
   [
-   2,
    1,
+   111,
    188.775,
    "tap v4 (Act2 m1, overlapping Act1's end)"
   ],
   [
-   2,
-   2,
+   1,
+   112,
    190.174,
    "tap v4 (Act2 m1: rest bar before the BD's opening)"
   ],

@@ -40,9 +40,9 @@ def bar_list(act):
 
 bars = [b for act in (1, 2, 3) for b in bar_list(act)]
 for b in bars:                           # bars shared with the end of the previous act
-    n = score["acts"][b["act"] - 1].get("same_as_prev_act", {}).get(str(b["bar"]))
+    n = score["acts"][b["act"] - 1].get("same_as_next_act", {}).get(str(b["bar"]))
     if n:
-        b["also"] = [b["act"] - 1, n]
+        b["also"] = [b["act"] + 1, n]
 key = {(b["act"], b["bar"]): i for i, b in enumerate(bars)}
 # cumulative score beats at each bar start (global, across acts)
 cum = np.concatenate([[0], np.cumsum([b["beats"] for b in bars])])
@@ -100,6 +100,9 @@ beat_rows = []
 for i, b in enumerate(bars):
     for k in range(b["beats"]):
         beat_rows.append((i, k + 1, int(cum[i]) + k))
+tapped = {(x[0], x[1]) for x in anc["anchors"] if len(x) > 3 and str(x[3]).startswith("tap")}
+
+
 def local_bpm(t, half):
     """Tempo at time t from the real tracked-beat intervals around it (median IOI)."""
     j = np.searchsorted(beats, t)
@@ -118,8 +121,8 @@ for i, b in enumerate(bars):
         b["status"] = "brass"           # user: estimate from brass here
     elif b["rest_all"]:
         b["status"] = "none"
-    elif nh < 2:
-        b["status"] = "unstable"
+    elif nh < 2 and (b["act"], b["bar"]) not in tapped:
+        b["status"] = "unstable"         # few hits and no tap: the bar line itself is a guess
     else:
         b["status"] = "ok"
 
