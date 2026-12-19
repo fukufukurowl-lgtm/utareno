@@ -173,7 +173,13 @@
    ],
    "notes": {
     "64": "Continues to Drum Solo"
-   }
+   },
+   "cut": [
+    [
+     7,
+     9
+    ]
+   ]
   },
   {
    "act": 3,
@@ -250,6 +256,7 @@
  ],
  "performance_notes": [
   "Act1 H: m79 is played as 4/4 (score 5/4) -> one beat fewer (user)",
-  "Act3: the bars from the end of D-5 to AIZO are one bar longer (+4 beats); placed on m47 (user)"
+  "Act3: the bars from the end of D-5 to AIZO are one bar longer (+4 beats); placed on m47 (user)",
+  "Act2: only 7 bars are played before m11 (score 10); taps show the last one slowing like m10 (164), so m7-9 are taken as cut (guess, user to confirm)"
  ]
 }

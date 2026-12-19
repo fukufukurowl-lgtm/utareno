@@ -21,7 +21,10 @@ BEATS = {"4/4×2": 8, "4/4": 4, "2/4": 2, "3/4": 3, "5/4": 5, "6/4": 6, "2/2": 4
 def bar_list(act):
     a = score["acts"][act - 1]
     out = []
+    cut = a.get("cut", [])
     for b in range(1, a["bars"] + 1):
+        if any(lo <= b <= hi for lo, hi in cut):
+            continue                     # not played in the performance
         meter = next(m for lo, hi, m in a["meter"] if lo <= b <= hi)
         tempo = [t for s, t in a["tempo"] if s <= b][-1]
         letter = next((k for k, v in a["letters"].items() if v == b), None)
