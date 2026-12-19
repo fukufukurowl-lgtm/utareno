@@ -80,3 +80,30 @@ if v3:
     sn = np.array([beats[np.argmin(abs(beats - t))] for t in T])
     off = (T - sn) * 1000
     print(f"  taps vs tracked beats: median {np.median(off):+.0f} ms, within 100 ms {np.mean(abs(off) < 100) * 100:.0f}%")
+
+# ---- v4 (tap_phone.html, whole song): one tap per bar head, optional ACT2/ACT3 marks
+if lines and any(len(l) == 2 and l[1] in ("ACT2", "ACT3") for l in lines) or "v4" in open(TAPS, encoding="utf-8").read(200):
+    T = np.sort([float(l[0]) for l in lines if len(l) == 1])
+    mk = {l[1]: float(l[0]) for l in lines if len(l) == 2 and l[1] in ("ACT2", "ACT3")}
+    sc = json.load(open("score_map.json"))
+    edges = [T[0] - 1, mk.get("ACT2", 1e9) - 0.01, mk.get("ACT3", 1e9) - 0.01, 1e9]
+    out = []
+    for ai, a in enumerate(sc["acts"]):
+        tt = T[(T > edges[ai]) & (T < edges[ai + 1])]
+        slots = []          # bar heads the user taps: a "4/4×2" bar is tapped twice
+        for m in range(1, a["bars"] + 1):
+            met = next(x for lo, hi, x in a["meter"] if lo <= m <= hi)
+            slots += [m] + ([None] if "×2" in met else [])
+        print(f"ACT{a['act']}: {len(tt)} taps vs {len(slots)} bar heads in the score map")
+        for t, m in zip(tt, slots):
+            if m is not None:
+                s_, ok = snap(t, 0.10)
+                out.append([a["act"], m, round(s_, 3), "tap v4"])
+    if "ACT2" in mk and "ACT3" in mk:
+        anc["anchors"] = out
+        anc["video_start"] = round(max(0, out[0][2] - 3), 2)
+        anc["source"] = "user taps (whole song)"
+        json.dump(anc, open("anchors.json", "w"), ensure_ascii=False, indent=1)
+        print(len(out), "anchors written")
+    else:
+        print("no ACT2/ACT3 marks: split the acts by hand before writing anchors")
