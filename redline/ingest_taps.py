@@ -10,6 +10,10 @@ import json, sys, numpy as np
 ANA, TAPS = sys.argv[1:3]
 beats = np.load(f"{ANA}/beats_bat.npy")
 lines = [l.split() for l in open(TAPS, encoding="utf-8").read().splitlines() if l.strip() and not l.startswith("REDLINE")]
+lat = [l for l in lines if l[0] == "LATENCY_MS"]
+if lat:
+    print("latency check:", " ".join(lat[0][1:]))
+lines = [l for l in lines if l[0].replace(".", "", 1).isdigit()]
 taps = [(float(l[0]), l[1]) for l in lines]
 # v2 (tap_phone.html): "t HEAD" = song start takes, "t BAR act bar" = a tapped bar head
 bar_taps = [(float(l[0]), int(l[2]), int(l[3])) for l in lines if l[1] == "BAR"]
@@ -107,5 +111,3 @@ if lines and any(len(l) == 2 and l[1] in ("ACT2", "ACT3") for l in lines) or "v4
         print(len(out), "anchors written")
     else:
         print("no ACT2/ACT3 marks: split the acts by hand before writing anchors")
-# v4 pages with a latency check write "LATENCY_MS <ms> spread <ms> applied|not_applied";
-# the parser above keeps only lines whose first field is a number, so it is ignored there.
