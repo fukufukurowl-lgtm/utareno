@@ -107,3 +107,5 @@ if lines and any(len(l) == 2 and l[1] in ("ACT2", "ACT3") for l in lines) or "v4
         print(len(out), "anchors written")
     else:
         print("no ACT2/ACT3 marks: split the acts by hand before writing anchors")
+# v4 pages with a latency check write "LATENCY_MS <ms> spread <ms> applied|not_applied";
+# the parser above keeps only lines whose first field is a number, so it is ignored there.

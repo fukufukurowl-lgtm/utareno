@@ -67,6 +67,14 @@ textarea{width:100%;height:110px;margin-top:8px;background:var(--card);color:var
 <div class="row"><button id="undo">↶ 1つ消す</button><button id="cut">いまより後を消す</button></div>
 <div class="row"><button class="mk" data-m="ACT2">直前のタップは ACT2の頭</button><button class="mk" data-m="ACT3">直前のタップは ACT3の頭</button></div>
 <div class="sub" id="marks"></div>
+<div style="margin-top:18px;padding:12px;border:1px solid var(--line);border-radius:14px">
+  <b>遅延チェック</b>
+  <div class="sub">いつも使うイヤホン・スピーカーで。「開始」で ♩=120 のクリックが鳴ります（最初の4つは準備）。続く16回に合わせて下のボタンを叩くと、「聞こえる音」と「叩いた時刻」のずれを測ります。何回かやると確実です。</div>
+  <div class="row"><button id="c_start">▶︎ 遅延チェック開始</button><span class="sub" id="c_n"></span></div>
+  <button class="big" id="c_tap" style="height:22vh;min-height:130px">クリックに合わせて叩く</button>
+  <div class="list" id="c_res"></div>
+  <label class="sub" style="display:block;margin-top:6px"><input type="checkbox" id="c_use"> 測った遅れを小節タップの時刻から差し引く</label>
+</div>
 <div class="row"><button id="copy">📋 結果をコピー</button><button id="clear">全部消す</button></div>
 <textarea id="out" readonly placeholder="結果（コピーしてチャットに貼ってください）"></textarea>
 <script type="text/plain" id="b64">__B64__</script>
@@ -98,6 +106,8 @@ const au=(()=>{
     currentTime:{get:()=>Math.max(0,now()-(playing?lat()*rate:0)),
       set:v=>{const p=playing;if(p)me.pause();pos=Math.max(0,Math.min(v,me.duration||v));if(p)me.play();me.onchange();}},
     playbackRate:{get:()=>rate,set:v=>{if(playing){pos=now();t0=ctx.currentTime;src.playbackRate.value=v;}rate=v;}}});
+  me.ctx=()=>{mk();if(ctx.state!=="running")ctx.resume();return ctx;};
+  me.lat=lat;
   return me;})();
 {const b=$("b64").textContent.trim();
  if(b){const bin=atob(b),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);au.load(u.buffer);}
@@ -111,9 +121,37 @@ function render(){
   $("cnt").textContent=S.t.length+" 小節";S.m=S.m||{};$("marks").textContent=Object.entries(S.m).map(([k,v])=>k+"の頭 = "+fmt(v)).join("　");
   const r=S.t.filter(t=>t<=au.currentTime+0.05).slice(-6);
   if(r.length>=3){const d=(r[r.length-1]-r[0])/(r.length-1);$("bpm").textContent="1小節 ≈"+d.toFixed(2)+"秒（4拍なら♩≈"+(240/d).toFixed(0)+"）";}else $("bpm").textContent="";
-  $("out").value="REDLINE_BARS v4\n"+Object.entries(S.m).map(([k,v])=>v.toFixed(3)+" "+k+"\n").join("")+S.t.map(t=>t.toFixed(3)).join("\n");
+  const sh=(S.useLat&&S.lat!=null)?S.lat/1000:0;
+  $("out").value="REDLINE_BARS v4\n"+(S.lat!=null?`LATENCY_MS ${S.lat.toFixed(0)} spread ${S.latSd.toFixed(0)} ${sh?"applied":"not_applied"}\n`:"")+
+    Object.entries(S.m).map(([k,v])=>(v-sh).toFixed(3)+" "+k+"\n").join("")+S.t.map(t=>(t-sh).toFixed(3)).join("\n");
+  $("c_use").checked=!!S.useLat;
 }
 const flash=el=>{el.classList.add("flash");setTimeout(()=>el.classList.remove("flash"),80);};
+// ---- latency check: clicks at known times on the same audio clock as the player
+const CAL={on:false,clicks:[],taps:[]};
+function click(ctx,t,acc){const o=ctx.createOscillator(),g=ctx.createGain();o.frequency.value=acc?1500:1000;
+  g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(0.8,t+0.002);g.gain.exponentialRampToValueAtTime(0.0001,t+0.05);
+  o.connect(g);g.connect(ctx.destination);o.start(t);o.stop(t+0.06);}
+$("c_start").onclick=()=>{au.pause();const ctx=au.ctx(),t0=ctx.currentTime+0.6,iv=0.5;
+  CAL.on=true;CAL.taps=[];CAL.clicks=[];
+  for(let k=0;k<20;k++){click(ctx,t0+k*iv,k%4===0);if(k>=4)CAL.clicks.push(t0+k*iv);}
+  $("c_n").textContent="鳴っています…";$("c_res").textContent="";
+  setTimeout(()=>{CAL.on=false;calDone();},(0.6+20*iv+0.6)*1000);};
+$("c_tap").addEventListener("pointerdown",e=>{e.preventDefault();if(!CAL.on)return;const ctx=au.ctx();
+  CAL.taps.push(ctx.currentTime-au.lat());flash($("c_tap"));$("c_n").textContent=CAL.taps.length+" 回";});
+function calDone(){
+  const off=CAL.taps.map(t=>{let b=CAL.clicks[0];for(const c of CAL.clicks)if(Math.abs(c-t)<Math.abs(b-t))b=c;return (t-b)*1000;})
+    .filter(x=>Math.abs(x)<250);
+  if(off.length<8){$("c_res").textContent="叩いた回数が少なすぎます（"+off.length+"回）。もう一度どうぞ";$("c_n").textContent="";return;}
+  off.sort((a,b)=>a-b);const med=off[off.length>>1],mean=off.reduce((a,b)=>a+b)/off.length,
+    sd=Math.sqrt(off.reduce((a,b)=>a+(b-mean)**2,0)/off.length);
+  S.cal=(S.cal||[]);S.cal.push(med);const all=S.cal.slice().sort((a,b)=>a-b);
+  const h=all.length>>1;S.lat=all.length%2?all[h]:(all[h-1]+all[h])/2;S.latSd=sd;
+  $("c_res").innerHTML=`今回: <b>${med>=0?"+":""}${med.toFixed(0)}ms</b>（${med>=0?"音より遅れて":"音より早く"}叩いている）・ばらつき ±${sd.toFixed(0)}ms・${off.length}回<br>`+
+    `これまで ${S.cal.length}回の結果: ${S.cal.map(x=>(x>=0?"+":"")+x.toFixed(0)).join(", ")} → 採用 ${S.lat>=0?"+":""}${S.lat.toFixed(0)}ms<br>`+
+    `<span class="sub">※ スマホが申告する出力の遅れ（${(au.lat()*1000).toFixed(0)}ms）は差し引き済み。残りは申告されない遅れ（Bluetooth など）と、叩く人のくせです。</span>`;
+  $("c_n").textContent="";save();}
+$("c_use").onchange=e=>{S.useLat=e.target.checked;save();};
 $("tap").addEventListener("pointerdown",e=>{e.preventDefault();if(au.paused)return;S.t.push(+au.currentTime.toFixed(3));flash($("tap"));save();});
 document.addEventListener("keydown",e=>{if(e.code==="Space"){e.preventDefault();$("tap").dispatchEvent(new PointerEvent("pointerdown"));}});
 $("play").onclick=()=>{if(au.paused)au.play();else au.pause();};
@@ -130,7 +168,7 @@ setInterval(()=>{$("time").textContent=fmt(au.currentTime);
 setInterval(render,500);
 $("copy").onclick=async()=>{render();try{await navigator.clipboard.writeText($("out").value);alert("コピーしました。チャットに貼ってください");}
   catch(e){const o=$("out");o.focus();o.select();document.execCommand("copy");alert("コピーしました");}};
-$("clear").onclick=()=>{if(confirm("タップを全部消しますか？")){S.t=[];S.m={};save();}};
+$("clear").onclick=()=>{if(confirm("タップを全部消しますか？（遅延チェックの結果は残ります）")){S.t=[];S.m={};save();}};
 au.currentTime=40;
 render();
 </script>
