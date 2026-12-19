@@ -178,6 +178,10 @@
     [
      7,
      9
+    ],
+    [
+     63,
+     64
     ]
    ]
   },
@@ -241,22 +245,17 @@
     "J": 120,
     "K": 128
    },
-   "rest_all": [
-    [
-     143,
-     143
-    ]
-   ],
+   "rest_all": [],
    "notes": {
-    "46": "fff",
-    "48": "Act3 AIZO",
-    "142": "last hit (beat 1)"
+    "143": "last hit (beat 1)"
    }
   }
  ],
  "performance_notes": [
   "Act1 H: m79 is played as 4/4 (score 5/4) -> one beat fewer (user)",
   "Act3: the bars from the end of D-5 to AIZO are one bar longer (+4 beats); placed on m47 (user)",
-  "Act2: only 7 bars are played before m11 (score 10); taps show the last one slowing like m10 (164), so m7-9 are taken as cut (guess, user to confirm)"
+  "Act2: only 7 bars are played before m11 (score 10); taps show the last one slowing like m10 (164), so m7-9 are taken as cut (guess, user to confirm)",
+  "Act2: 30 bars played after m33 (score 32); m63-64 taken as cut (guess)",
+  "Act3 starts at 4:38.2; extra bar after m47 confirmed by the taps; last hit is m143 b1"
  ]
 }
