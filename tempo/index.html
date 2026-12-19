@@ -33,7 +33,7 @@ const TEMPO_MIN=40, TEMPO_MAX=220;
 /* ch: モノラル波形(Float32Array), sr: サンプルレート → {bpm, conf, alts, ac} | null
    1) 20msごとの音量(対数)の立ち上がりを「拍の手がかり」にする
    2) その包絡の自己相関から、40〜220BPMに対応するラグのピークを拾う
-   3) 候補の中で「120BPM付近」を少し優遇して倍・半分の取り違えを抑える */
+   3) 候補の中で「150BPM付近」を少し優遇して倍・半分の取り違えを抑える */
 function analyzeTempo(ch, sr){
   const B=Math.max(1,Math.round(sr*0.02));
   const n=Math.floor(ch.length/B);
@@ -75,7 +75,7 @@ function analyzeTempo(ch, sr){
     const dl=den!==0?Math.max(-0.5,Math.min(0.5,0.5*(a-c)/den)):0;  // 放物線補間
     const bpm=60*r/(L+dl);
     if(bpm<TEMPO_MIN||bpm>TEMPO_MAX) continue;
-    const prior=Math.exp(-0.5*Math.pow(Math.log2(bpm)-Math.log2(120),2));
+    const prior=Math.exp(-0.5*Math.pow(Math.log2(bpm)-Math.log2(150),2));
     cands.push({bpm, ac:b, score:b*prior});
   }
   cands.sort((x,y)=>y.score-x.score);
