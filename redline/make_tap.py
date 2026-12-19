@@ -68,12 +68,12 @@ textarea{width:100%;height:110px;margin-top:8px;background:var(--card);color:var
 <div class="row"><button class="mk" data-m="ACT2">直前のタップは ACT2の頭</button><button class="mk" data-m="ACT3">直前のタップは ACT3の頭</button></div>
 <div class="sub" id="marks"></div>
 <div style="margin-top:18px;padding:12px;border:1px solid var(--line);border-radius:14px">
-  <b>遅延チェック</b>
-  <div class="sub">いつも使うイヤホン・スピーカーで。「開始」で ♩=120 のクリックが鳴ります（最初の4つは準備）。続く16回に合わせて下のボタンを叩くと、「聞こえる音」と「叩いた時刻」のずれを測ります。何回かやると確実です。</div>
-  <div class="row"><button id="c_start">▶︎ 遅延チェック開始</button><span class="sub" id="c_n"></span></div>
-  <button class="big" id="c_tap" style="height:22vh;min-height:130px">クリックに合わせて叩く</button>
+  <b>機械のズレチェック（マイクを使います）</b>
+  <div class="sub">こちらが電子音を鳴らすので、それに合わせて下のボタンを<b>爪でコツッと音が出るように</b>叩いてください（4回の準備のあと16回）。マイクで「音が実際に鳴った時刻」と「指が画面に当たった音の時刻」を録って、スマホが音を出すまでの遅れと、タップを受け取るまでの遅れを測ります。あなたのリズムのくせとは別に出ます。<b>イヤホンではなくスピーカーで</b>、静かな所でどうぞ。</div>
+  <div class="row"><button id="c_start">▶︎ チェック開始</button><span class="sub" id="c_n"></span></div>
+  <button class="big" id="c_tap" style="height:22vh;min-height:130px">ここを爪で叩く</button>
   <div class="list" id="c_res"></div>
-  <label class="sub" style="display:block;margin-top:6px"><input type="checkbox" id="c_use"> 測った遅れを小節タップの時刻から差し引く</label>
+  <label class="sub" style="display:block;margin-top:6px"><input type="checkbox" id="c_use"> 測った機械のズレを小節タップの時刻から差し引く</label>
 </div>
 <div class="row"><button id="copy">📋 結果をコピー</button><button id="clear">全部消す</button></div>
 <textarea id="out" readonly placeholder="結果（コピーしてチャットに貼ってください）"></textarea>
@@ -127,30 +127,43 @@ function render(){
   $("c_use").checked=!!S.useLat;
 }
 const flash=el=>{el.classList.add("flash");setTimeout(()=>el.classList.remove("flash"),80);};
-// ---- latency check: clicks at known times on the same audio clock as the player
-const CAL={on:false,clicks:[],taps:[]};
-function click(ctx,t,acc){const o=ctx.createOscillator(),g=ctx.createGain();o.frequency.value=acc?1500:1000;
-  g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(0.8,t+0.002);g.gain.exponentialRampToValueAtTime(0.0001,t+0.05);
-  o.connect(g);g.connect(ctx.destination);o.start(t);o.stop(t+0.06);}
-$("c_start").onclick=()=>{au.pause();const ctx=au.ctx(),t0=ctx.currentTime+0.6,iv=0.5;
-  CAL.on=true;CAL.taps=[];CAL.clicks=[];
-  for(let k=0;k<20;k++){click(ctx,t0+k*iv,k%4===0);if(k>=4)CAL.clicks.push(t0+k*iv);}
-  $("c_n").textContent="鳴っています…";$("c_res").textContent="";
-  setTimeout(()=>{CAL.on=false;calDone();},(0.6+20*iv+0.6)*1000);};
-$("c_tap").addEventListener("pointerdown",e=>{e.preventDefault();if(!CAL.on)return;const ctx=au.ctx();
-  CAL.taps.push(ctx.currentTime-au.lat());flash($("c_tap"));$("c_n").textContent=CAL.taps.length+" 回";});
+// ---- mechanical latency check (analysis in latency_core.js)
+__LATCORE__
+const CAL={on:false,clicks:[],taps:[],chunks:[],t0:null,stream:null,proc:null};
+function click(ctx,t){const o=ctx.createOscillator(),g=ctx.createGain();o.frequency.value=LAT.CLICK_HZ;
+  g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(0.9,t+0.002);g.gain.exponentialRampToValueAtTime(0.0001,t+0.045);
+  o.connect(g);g.connect(ctx.destination);o.start(t);o.stop(t+0.05);}
+$("c_start").onclick=async()=>{
+  if(CAL.on)return;au.pause();const ctx=au.ctx();$("c_res").textContent="";
+  try{CAL.stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});}
+  catch(e){$("c_res").textContent="マイクが使えませんでした（"+e.name+"）。このページをSafariで開いてマイクを許可してください。";return;}
+  const src=ctx.createMediaStreamSource(CAL.stream),proc=ctx.createScriptProcessor(1024,1,1);
+  CAL.chunks=[];CAL.t0=null;CAL.taps=[];CAL.clicks=[];CAL.proc=proc;
+  proc.onaudioprocess=e=>{if(CAL.t0===null)CAL.t0=e.playbackTime;CAL.chunks.push(new Float32Array(e.inputBuffer.getChannelData(0)));};
+  src.connect(proc);proc.connect(ctx.destination);
+  const t0=ctx.currentTime+1.0,iv=0.6;
+  for(let k=0;k<20;k++){click(ctx,t0+k*iv);CAL.clicks.push(t0+k*iv);}
+  CAL.on=true;$("c_n").textContent="鳴っています…";
+  setTimeout(calDone,(1.0+20*iv+0.8)*1000);};
+$("c_tap").addEventListener("pointerdown",e=>{e.preventDefault();if(!CAL.on)return;
+  CAL.taps.push(au.ctx().currentTime);flash($("c_tap"));$("c_n").textContent=CAL.taps.length+" 回";});
 function calDone(){
-  const off=CAL.taps.map(t=>{let b=CAL.clicks[0];for(const c of CAL.clicks)if(Math.abs(c-t)<Math.abs(b-t))b=c;return (t-b)*1000;})
-    .filter(x=>Math.abs(x)<250);
-  if(off.length<8){$("c_res").textContent="叩いた回数が少なすぎます（"+off.length+"回）。もう一度どうぞ";$("c_n").textContent="";return;}
-  off.sort((a,b)=>a-b);const med=off[off.length>>1],mean=off.reduce((a,b)=>a+b)/off.length,
-    sd=Math.sqrt(off.reduce((a,b)=>a+(b-mean)**2,0)/off.length);
-  S.cal=(S.cal||[]);S.cal.push(med);const all=S.cal.slice().sort((a,b)=>a-b);
-  const h=all.length>>1;S.lat=all.length%2?all[h]:(all[h-1]+all[h])/2;S.latSd=sd;
-  $("c_res").innerHTML=`今回: <b>${med>=0?"+":""}${med.toFixed(0)}ms</b>（${med>=0?"音より遅れて":"音より早く"}叩いている）・ばらつき ±${sd.toFixed(0)}ms・${off.length}回<br>`+
-    `これまで ${S.cal.length}回の結果: ${S.cal.map(x=>(x>=0?"+":"")+x.toFixed(0)).join(", ")} → 採用 ${S.lat>=0?"+":""}${S.lat.toFixed(0)}ms<br>`+
-    `<span class="sub">※ スマホが申告する出力の遅れ（${(au.lat()*1000).toFixed(0)}ms）は差し引き済み。残りは申告されない遅れ（Bluetooth など）と、叩く人のくせです。</span>`;
-  $("c_n").textContent="";save();}
+  CAL.on=false;$("c_n").textContent="";
+  try{CAL.proc.disconnect();CAL.stream.getTracks().forEach(t=>t.stop());}catch(e){}
+  const n=CAL.chunks.reduce((a,c)=>a+c.length,0),x=new Float32Array(n);let o=0;for(const c of CAL.chunks){x.set(c,o);o+=c.length;}
+  const ctx=au.ctx(),r=LAT.analyze(x,ctx.sampleRate,CAL.t0,CAL.clicks,CAL.taps.filter(t=>t>CAL.clicks[3]+0.3));
+  const ms=v=>isNaN(v)?"—":(v>=0?"+":"")+(v*1000).toFixed(0)+"ms";
+  if(r.clicksHeard>=10&&r.tapsHeard>=8&&Math.max(r.spreadOut,r.spreadTap)>0.03){$("c_res").innerHTML=`測った値のばらつきが大きすぎて（±${(Math.max(r.spreadOut,r.spreadTap)*1000).toFixed(0)}ms）信用できません。周りの音が入ったか、叩く音が小さいかもしれません。静かな所で、スピーカーの音量を上げて、爪で強めにもう一度どうぞ。`;return;}
+  if(r.clicksHeard<10||r.tapsHeard<8){$("c_res").innerHTML=`うまく録れませんでした（電子音 ${r.clicksHeard}/${r.clicks}、タップの音 ${r.tapsHeard}/${r.taps}）。スピーカーで、音量を上げて、爪で強めに叩いてもう一度どうぞ。`;return;}
+  const rep=au.lat();
+  S.mech=(S.mech||[]);S.mech.push(r.total);const m=LAT.median(S.mech);
+  S.lat=(m-rep)*1000;S.latSd=Math.max(r.spreadOut,r.spreadTap)*1000;
+  $("c_res").innerHTML=`<b>機械のズレ: ${ms(r.total)}</b>（タップの時刻が、実際に音が鳴った時より ${ms(r.total)} ずれて記録される）<br>`+
+    `　内訳の目安: 音が出てマイクに届くまで ${ms(r.out)}／画面に当たってからタップとして届くまで ${ms(r.tap)}（マイク分は合計で打ち消し）<br>`+
+    `　ページがもともと差し引いている分（スマホの申告）: ${ms(rep)} → <b>補正しきれていない分 ${ms(r.total-rep)}</b><br>`+
+    `　あなた自身のタイミング（音が鳴った瞬間と指が当たった瞬間の差）: ${ms(r.human)}<br>`+
+    `<span class="sub">電子音 ${r.clicksHeard}/${r.clicks}・タップの音 ${r.tapsHeard}/${r.taps} 検出、ばらつき ±${(Math.max(r.spreadOut,r.spreadTap)*1000).toFixed(0)}ms／これまで ${S.mech.length}回: ${S.mech.map(ms).join(", ")}</span>`;
+  save();}
 $("c_use").onchange=e=>{S.useLat=e.target.checked;save();};
 $("tap").addEventListener("pointerdown",e=>{e.preventDefault();if(au.paused)return;S.t.push(+au.currentTime.toFixed(3));flash($("tap"));save();});
 document.addEventListener("keydown",e=>{if(e.code==="Space"){e.preventDefault();$("tap").dispatchEvent(new PointerEvent("pointerdown"));}});
@@ -175,6 +188,6 @@ render();
 </body>
 </html>
 """
-html = html.replace("__B64__", audio).replace("__BARS__", json.dumps(bars, ensure_ascii=False))
+html = html.replace("__LATCORE__", open("latency_core.js", encoding="utf-8").read().replace("if (typeof module", "if (false && typeof module")).replace("__B64__", audio).replace("__BARS__", json.dumps(bars, ensure_ascii=False))
 open(OUT, "w", encoding="utf-8").write(html)
 print(OUT, len(html) // 1024, "KB,", len(bars), "bars")
