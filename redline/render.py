@@ -60,9 +60,18 @@ t0s = np.array([b["t0"] for b in bars]); t1s = np.array([b["t1"] for b in bars])
 status = [b["status"] for b in bars]
 devs = np.array([b["dev_s"] if b["dev_s"] is not None else np.nan for b in bars], float)
 measured = np.array([s in ("ok", "brass") for s in status])
-# solid curve uses measured bars; unmeasured bars get the line through their neighbours (dotted)
-_pchip = PchipInterpolator(tc[measured], devs[measured], extrapolate=False)
-_t_first, _t_last = tc[measured][0], tc[measured][-1]
+# per-beat data: the curve follows every beat (solid where measured, dotted elsewhere)
+BT = TL["beats"]
+bt_t = np.array([x["t"] for x in BT]); bt_bar = np.array([x["bar"] for x in BT]); bt_n = np.array([x["beat"] for x in BT])
+bt_hit = np.array([x["hit"] for x in BT]); bt_seam = np.array([x["seam"] for x in BT])
+bt_dev = np.array([np.nan if x["dev_s"] is None else x["dev_s"] for x in BT], float)
+_m = np.array([x["status"] in ("ok", "brass") for x in BT]) & ~np.isnan(bt_dev)
+_tt, _ii = np.unique(bt_t[_m], return_index=True)
+_pchip = PchipInterpolator(_tt, bt_dev[_m][_ii], extrapolate=False)
+_t_first, _t_last = _tt[0], _tt[-1]
+def beat_at(t):
+    j = np.searchsorted(bt_t, t, side="right") - 1
+    return int(j) if j >= 0 else None
 def dev_fn(t):
     t = np.clip(t, _t_first, _t_last)
     return _pchip(t)
@@ -216,10 +225,6 @@ def draw_graph(cv, now):
         x = xt(t0s[j], now)
         if x < GX0 - 2 or x > GX1 + 2: continue
         cv.drawLine(x, BASE - 6, x, BASE + 6, paint(WHITE, 0.8, 1.3))
-        nb = bars[j]["beats"]
-        for k in range(1, nb):
-            xb = x + (t1s[j] - t0s[j]) * k / nb * PXS
-            cv.drawLine(xb, BASE - 2.5, xb, BASE + 2.5, paint(WHITE, 0.35, 1))
         text(cv, str(bars[j]["bar"]), x, GY1 - 6, LAT[500], 10, "#5a5a64", align="c")
         if bars[j]["letter"]:
             lt = bars[j]["letter"]
@@ -231,16 +236,28 @@ def draw_graph(cv, now):
         if bars[j]["bar"] == 1:   # act boundary
             cv.drawLine(x, 160, x, GY1, paint("#ffffff", 0.25, 1))
             text(cv, f"ACT {bars[j]['act']}", x + 6, 168, LAT[600], 11, "#a8a8b2")
+    # every beat: tick on the baseline; filled dot where a battery hit lands on it
+    m = (bt_t > tl) & (bt_t < tr)
+    for t, n, h, sm in zip(bt_t[m], bt_n[m], bt_hit[m], bt_seam[m]):
+        x = xt(t, now)
+        if n != 1:
+            cv.drawLine(x, BASE - 2.5, x, BASE + 2.5, paint(WHITE, 0.35, 1))
+        cv.drawCircle(x, 486, 2.2 if h else 1.4, paint(WHITE if h else "#5a5a64", (0.8 if t <= now else 0.45) if h else 0.6))
+        if sm:
+            cv.drawLine(x - 3, 480, x + 3, 492, paint("#e0b050", 0.8, 1.2))
+    cv.drawRect(skia.Rect(GX0, 480, GX0 + 84, 492), paint("#0e0e12", 0.92))
+    text(cv, "拍（●＝打音あり）", GX0 + 2, 489, JP[400], 9, "#6e6e78")
     # detected battery hits
     if len(HITS):
         m = (HITS[:, 0] > tl) & (HITS[:, 0] < tr)
         for t, v in HITS[m]:
             x = xt(t, now); past = t <= now
             cv.drawLine(x, 469, x, 477, paint(WHITE if past else "#8a8a94", 0.55 if past else 0.3, 1.2))
+        cv.drawRect(skia.Rect(GX0, 454, GX0 + 74, 466), paint("#0e0e12", 0.92))
         text(cv, "バッテリーの打音", GX0 + 2, 463, JP[400], 9, "#5e5e68")
     # direction labels
     text(cv, "▲ 走ってる（速い）", 1226, 212, JP[500], 11.5, RED, align="r")
-    text(cv, "▼ 重い（遅い）", 1226, GY1 - 8, JP[500], 11.5, BLUE, align="r")
+    text(cv, "▼ 重い（遅い）", 1226, 448, JP[500], 11.5, BLUE, align="r")
     # playhead
     cv.drawLine(PH_X, 163, PH_X, 508, paint(WHITE, 0.85, 1.2))
     i = bar_at(now)
@@ -318,7 +335,10 @@ def draw_hud(cv, now, b, st, d_now):
         cv.drawRect(skia.Rect(x, 112, x + w, 150), paint(WHITE, 0.95, 1.6))
         text(cv, lt, x + w / 2, 138 if len(lt) == 1 else 136, LAT[700], 20 if len(lt) == 1 else 15, WHITE, align="c")
         x += w + 12
-    mixed(cv, [(str(b["bar"]), LAT[700], 27, WHITE), (" 小節目", JP[500], 13.5, "#b6b6be"),
+    jb = beat_at(now)
+    bn = int(bt_n[jb]) if jb is not None and bt_bar[jb] == bars.index(b) else 1
+    mixed(cv, [(str(b["bar"]), LAT[700], 27, WHITE), (" 小節目 ", JP[500], 13.5, "#b6b6be"),
+               (str(bn), LAT[700], 20, WHITE), (" 拍目", JP[500], 13.5, "#b6b6be"),
                ("    " + b["meter"], LAT[500], 14, "#b6b6be"), ("    ♩", JP[500], 14, "#b6b6be"),
                (f"={b['score_bpm']}", LAT[500], 14, "#b6b6be")], x, 140)
     # top-right tempo
@@ -333,6 +353,8 @@ def draw_hud(cv, now, b, st, d_now):
         mixed(cv, [(f"{sg}{abs(d_now):.1f}%", LAT[600], 15, c), ("   " + word, JP[700], 14, c)], 1233, 134, align="r")
         if st == "brass":
             text(cv, "※バッテリーが休みのためブラスの音から推定", 1233, 172, JP[400], 10.5, "#8e8e98", align="r")
+        elif b.get("seam"):
+            text(cv, "※このあたりで拍数が楽譜と合わない（小節番号は目安）", 1233, 172, JP[400], 10.5, "#e0b050", align="r")
     else:
         cv.drawRect(skia.Rect(1146, 86, 1176, 90), paint("#bdbdc5", 0.9))
         cv.drawRect(skia.Rect(1198, 86, 1230, 90), paint("#bdbdc5", 0.9))

@@ -36,43 +36,69 @@ key = {(b["act"], b["bar"]): i for i, b in enumerate(bars)}
 # cumulative score beats at each bar start (global, across acts)
 cum = np.concatenate([[0], np.cumsum([b["beats"] for b in bars])])
 
-anchors = sorted(anc["anchors"], key=lambda x: x[2])
+anchors = sorted([x[:3] for x in anc["anchors"]], key=lambda x: x[2])
 warnings = []
+mismatch = []   # (t0, t1, tracked - score) for anchor spans whose beat counts differ
 
 
-def times_between(t0, t1, n):
-    """Return n+1 times from t0 to t1 following the tracked beats (absorbs +-a few beats)."""
-    B = beats[(beats > t0 + 0.05) & (beats < t1 - 0.05)]
-    pts = np.concatenate([[t0], B, [t1]])
-    m = len(pts) - 1
-    if abs(m - n) > max(2, 0.08 * n):
-        warnings.append(f"{t0:.1f}-{t1:.1f}s: tracked {m} beats vs score {n}")
-    k = np.linspace(0, m, n + 1)
-    return np.interp(k, np.arange(m + 1), pts)
+def snap(t):
+    j = np.argmin(abs(beats - t))
+    return float(beats[j]) if abs(beats[j] - t) < 0.12 else t
 
 
-start = np.full(len(bars) + 1, np.nan)
+# ---- every score beat gets a time: tracked beats are labelled forward from the
+# earlier anchor and backward from the later one; where the counts differ, the
+# leftover stretch in the middle (the "seam") is spread evenly and flagged.
+NS = int(cum[-1])
+beat_t = np.full(NS + 1, np.nan)
+seam = np.zeros(NS + 1, bool)
+anchors = [(a, b, snap(t)) for a, b, t in anchors]
 for (a0, b0, t0), (a1, b1, t1) in zip(anchors[:-1], anchors[1:]):
-    i0, i1 = key[(a0, b0)], key[(a1, b1)]
-    n = int(cum[i1] - cum[i0])
-    tt = times_between(t0, t1, n)
-    for i in range(i0, i1 + 1):
-        start[i] = tt[int(cum[i] - cum[i0])]
-# after the last anchor: follow beats to the end of the score
+    c0, c1 = int(cum[key[(a0, b0)]]), int(cum[key[(a1, b1)]])
+    n = c1 - c0
+    P = np.concatenate([[t0], beats[(beats > t0 + 0.08) & (beats < t1 - 0.08)], [t1]])
+    m = len(P) - 1
+    if m == n:
+        beat_t[c0:c1 + 1] = P
+        continue
+    mismatch.append((t0, t1, m - n, (a0, b0), (a1, b1)))
+    warnings.append(f"{t0:.1f}-{t1:.1f}s: tracked {m} beats vs score {n}")
+    k = min(m, n) // 2 - 2          # labelled straight from each end
+    beat_t[c0:c0 + k + 1] = P[:k + 1]
+    beat_t[c1 - k:c1 + 1] = P[m - k:]
+    lo, hi = c0 + k, c1 - k          # seam: score beats lo..hi spread over P[k..m-k]
+    beat_t[lo:hi + 1] = np.interp(np.linspace(k, m - k, hi - lo + 1), np.arange(m + 1), P)
+    seam[lo:hi] = True
+# after the last anchor: follow tracked beats
 aL, bL, tL = anchors[-1]
-iL = key[(aL, bL)]
+cL = int(cum[key[(aL, bL)]])
 B = beats[beats >= tL - 0.02]
-for i in range(iL, len(bars) + 1):
-    k = int(cum[i] - cum[iL])
-    start[i] = B[k] if k < len(B) else start[i - 1] + 60 / 182 * bars[i - 1]["beats"]
-# before the first anchor: nothing (cut)
+for c in range(cL, NS + 1):
+    k = c - cL
+    beat_t[c] = B[k] if k < len(B) else beat_t[c - 1] + 60 / 182
+
+start = beat_t[cum.astype(int)]
+
+# ---- per-beat tempo from the *real* beat intervals (not the labels)
+hits_all = np.sort(hits_hi)
+beat_rows = []
+for i, b in enumerate(bars):
+    for k in range(b["beats"]):
+        beat_rows.append((i, k + 1, int(cum[i]) + k))
+def local_bpm(t, half):
+    """Tempo at time t from the real tracked-beat intervals around it (median IOI)."""
+    j = np.searchsorted(beats, t)
+    seg = beats[max(0, j - half):j + half + 1]
+    d = np.diff(seg)
+    d = d[(d > 0.22) & (d < 0.5)]
+    return float(60 / np.median(d)) if len(d) else None
+
 
 for i, b in enumerate(bars):
     b["t0"], b["t1"] = float(start[i]), float(start[i + 1])
-    dur = b["t1"] - b["t0"]
-    b["bpm"] = float(60 * b["beats"] / dur) if dur > 0 else None
     nh = int(((hits_hi >= b["t0"]) & (hits_hi < b["t1"])).sum())
     b["hits"] = nh
+    b["seam"] = bool(seam[int(cum[i]):int(cum[i]) + b["beats"]].any())
     if b["act"] == 2 and 11 <= b["bar"] <= 32:
         b["status"] = "brass"           # user: estimate from brass here
     elif b["rest_all"]:
@@ -82,33 +108,42 @@ for i, b in enumerate(bars):
     else:
         b["status"] = "ok"
 
-# brass bars: tempo shape from brass attacks, heavily smoothed (only the shape; the
-# anchors already fix the section average)
-for b in bars:
-    b["dev"] = None if b["bpm"] is None else 100 * (b["bpm"] - b["score_bpm"]) / b["score_bpm"]
+# ---- every beat
+beat_list = []
+for i, k, c in beat_rows:
+    b = bars[i]
+    t = float(beat_t[c])
+    half = 8 if b["status"] == "brass" else 2      # brass: much wider window
+    bpm = local_bpm(t, half)
+    dev = None if bpm is None else 100 * (bpm - b["score_bpm"]) / b["score_bpm"]
+    near = np.searchsorted(hits_all, t)
+    dt = min([abs(hits_all[j] - t) for j in (near - 1, near) if 0 <= j < len(hits_all)] or [9])
+    beat_list.append(dict(t=round(t, 3), bar=i, beat=k, bpm=None if bpm is None else round(bpm, 2),
+                          dev=None if dev is None else round(dev, 2), hit=bool(dt < 0.06),
+                          seam=bool(seam[c]), status=b["status"]))
 
-
-def smooth_dev(idx, win):
-    vals = np.array([bars[i]["dev"] for i in idx], float)
-    k = np.ones(win) / win
-    pad = np.pad(vals, win // 2, mode="edge")
-    return np.convolve(pad, k, mode="valid")[: len(vals)]
-
-
-brass_idx = [i for i, b in enumerate(bars) if b["status"] == "brass"]
-if brass_idx:
-    sm = smooth_dev(brass_idx, 5)
-    for i, v in zip(brass_idx, sm):
-        bars[i]["dev"] = float(v)
-# light smoothing everywhere else (bar-to-bar jitter of a tracked beat is ~1%)
+# per-beat curve, lightly smoothed (3 beats; 9 for the brass estimate)
 for act in (1, 2, 3):
-    idx = [i for i, b in enumerate(bars) if b["act"] == act and b["status"] in ("ok", "unstable")]
-    if len(idx) > 3:
-        sm = smooth_dev(idx, 3)
-        for i, v in zip(idx, sm):
-            bars[i]["dev_s"] = float(v)
-for b in bars:
-    b.setdefault("dev_s", b["dev"])
+    for kind, win in (("ok", 3), ("unstable", 3), ("brass", 9)):
+        idx = [j for j, x in enumerate(beat_list) if bars[x["bar"]]["act"] == act
+               and x["status"] == kind and x["dev"] is not None]
+        if len(idx) < win:
+            for j in idx: beat_list[j]["dev_s"] = beat_list[j]["dev"]
+            continue
+        v = np.array([beat_list[j]["dev"] for j in idx])
+        sm = np.convolve(np.pad(v, win // 2, mode="edge"), np.ones(win) / win, mode="valid")
+        for j, x in zip(idx, sm):
+            beat_list[j]["dev_s"] = round(float(x), 2)
+for x in beat_list:
+    x.setdefault("dev_s", x["dev"])
+
+# per-bar summary from its beats
+for i, b in enumerate(bars):
+    bb = [x for x in beat_list if x["bar"] == i and x["dev_s"] is not None]
+    b["dev"] = float(np.mean([x["dev"] for x in bb])) if bb else None
+    b["dev_s"] = float(np.mean([x["dev_s"] for x in bb])) if bb else None
+    b["bpm"] = None if b["dev"] is None else b["score_bpm"] * (1 + b["dev"] / 100)
+    b["beat_hits"] = sum(x["hit"] for x in beat_list if x["bar"] == i)
 
 # how far ahead of the score (seconds) at each bar start, per act
 for act in (1, 2, 3):
@@ -165,7 +200,8 @@ rms = rms / np.percentile(rms, 99.5)
 
 hits_out = np.load(f"{ANA}/hits3.npy", allow_pickle=True).item()["hi"]
 hits_out = [[round(float(t), 3), round(float(v), 2)] for t, v in hits_out]
-out = dict(bars=bars, hits=hits_out, callouts=sorted(callouts, key=lambda c: c["t0"]),
+out = dict(bars=bars, beats=beat_list, hits=hits_out,
+           mismatch=[dict(t0=a, t1=b, diff=d, frm=list(f), to=list(g)) for a, b, d, f, g in mismatch], callouts=sorted(callouts, key=lambda c: c["t0"]),
            acts=[dict(act=a["act"], title=a["title"],
                       t0=next(b["t0"] for b in bars if b["act"] == a["act"]),
                       t1=[b["t1"] for b in bars if b["act"] == a["act"]][-1]) for a in score["acts"]],
